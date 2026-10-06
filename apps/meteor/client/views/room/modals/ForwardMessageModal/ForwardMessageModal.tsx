@@ -1,4 +1,4 @@
-import { getUserDisplayName } from '@rocket.chat/core-typings';
+import { getUserDisplayName, isE2EEMessage } from '@rocket.chat/core-typings';
 import type { IMessage, MessageMention, MessageQuoteAttachment } from '@rocket.chat/core-typings';
 import {
 	Modal,
@@ -24,9 +24,11 @@ import { memo, useId } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { forwardDecryptedMessage } from './forwardDecryptedMessage';
 import UserAndRoomAutoCompleteMultiple from '../../../../components/UserAndRoomAutoCompleteMultiple';
 import UserAvatarChip from '../../../../components/UserAutoCompleteMultiple/UserAvatarChip';
 import { QuoteAttachment } from '../../../../components/message/content/attachments/QuoteAttachment';
+import { getURL } from '../../../../lib/getURL';
 import { prependReplies } from '../../../../lib/utils/prependReplies';
 
 export type DMRecipient = MessageMention & { username: string };
@@ -61,10 +63,26 @@ const ForwardMessageModal = ({ onClose, permalink, message, dmRecipients }: Forw
 	const hasRecipients = dmRecipients ? dmUsernames.length > 0 : rooms.length > 0;
 	const sendMessage = useEndpoint('POST', '/v1/chat.postMessage');
 
+	const encrypted = isE2EEMessage(message);
+	const displayName = useUserDisplayName(message.u);
+
 	const sendMessageMutation = useMutation({
 		mutationFn: async () => {
 			if (dmRecipients) {
 				return dmRecipients.forward(dmRecipients.users.filter(({ username }) => dmUsernames.includes(username)));
+			}
+
+			if (encrypted) {
+				return forwardDecryptedMessage({
+					quote: {
+						author_name: String(displayName),
+						author_icon: getURL(`/avatar/${message.u.username}`, { full: true }),
+						message_link: permalink,
+						text: message.msg,
+						...(message.md && { md: message.md }),
+					},
+					roomIds: rooms,
+				});
 			}
 
 			const optionalMessage = '';
@@ -89,15 +107,13 @@ const ForwardMessageModal = ({ onClose, permalink, message, dmRecipients }: Forw
 
 	const avatarUrl = getUserAvatarPath(message.u.username);
 
-	const displayName = useUserDisplayName(message.u);
-
 	const attachment = {
 		author_name: String(displayName),
 		author_link: '',
 		author_icon: avatarUrl,
 		message_link: '',
 		text: message.msg,
-		attachments: message.attachments as MessageQuoteAttachment[],
+		...(!encrypted && { attachments: message.attachments as MessageQuoteAttachment[] }),
 		md: message.md,
 	};
 
@@ -168,6 +184,7 @@ const ForwardMessageModal = ({ onClose, permalink, message, dmRecipients }: Forw
 					</Field>
 					<Field>
 						<QuoteAttachment attachment={attachment} />
+						{encrypted && <FieldHint>{t('Forward_encrypted_message_hint')}</FieldHint>}
 					</Field>
 				</FieldGroup>
 			</ModalContent>
