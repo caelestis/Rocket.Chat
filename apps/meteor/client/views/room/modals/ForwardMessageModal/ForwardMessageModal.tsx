@@ -24,6 +24,7 @@ import { memo, useId } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { fetchDecryptedFiles } from './forwardDecryptedFiles';
 import { forwardDecryptedMessage } from './forwardDecryptedMessage';
 import UserAndRoomAutoCompleteMultiple from '../../../../components/UserAndRoomAutoCompleteMultiple';
 import UserAvatarChip from '../../../../components/UserAutoCompleteMultiple/UserAvatarChip';
@@ -77,11 +78,12 @@ const ForwardMessageModal = ({ onClose, permalink, message, dmRecipients }: Forw
 					quote: {
 						author_name: String(displayName),
 						author_icon: getURL(`/avatar/${message.u.username}`, { full: true }),
-						message_link: permalink,
+						author_link: permalink,
 						text: message.msg,
-						...(message.md && { md: message.md }),
+						mrkdwn_in: ['text'],
 					},
 					roomIds: rooms,
+					files: await fetchDecryptedFiles(message),
 				});
 			}
 
