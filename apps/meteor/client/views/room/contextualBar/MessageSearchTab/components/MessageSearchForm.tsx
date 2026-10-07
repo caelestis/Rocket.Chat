@@ -1,12 +1,12 @@
 import type { IMessageSearchProvider } from '@rocket.chat/core-typings';
-import { Box, Callout, Field, FieldHint, FieldLabel, Icon, Text, TextInput, ToggleSwitch } from '@rocket.chat/fuselage';
+import { Box, Field, FieldHint, FieldLabel, Icon, TextInput, ToggleSwitch } from '@rocket.chat/fuselage';
 import { useDebouncedCallback, useStableCallback } from '@rocket.chat/fuselage-hooks';
 import DOMPurify from 'dompurify';
 import { useEffect, useId } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { getRoomTypeTranslation } from '../../../../../lib/getRoomTypeTranslation';
+import EncryptedRoomSearchStatus from './EncryptedRoomSearchStatus';
 import { useRoom } from '../../../contexts/RoomContext';
 
 export type MessageSearchFormProps = {
@@ -44,7 +44,7 @@ const MessageSearchForm = ({ provider, onSearch, searchListId, isSuccess }: Mess
 		debouncedOnSearch({ searchText, globalSearch });
 	}, [debouncedOnSearch, searchText, globalSearch]);
 
-	const globalSearchEnabled = provider.settings.GlobalSearchEnabled;
+	const globalSearchEnabled = provider.settings.GlobalSearchEnabled && !room.encrypted;
 	const globalSearchToggleId = useId();
 
 	const { t } = useTranslation();
@@ -70,12 +70,7 @@ const MessageSearchForm = ({ provider, onSearch, searchListId, isSuccess }: Mess
 					</Field>
 				)}
 			</Box>
-			{room.encrypted && (
-				<Callout type='warning' icon='circle-exclamation'>
-					<Text fontScale='p2b'>{t('Encrypted_RoomType', { roomType: getRoomTypeTranslation(room).toLowerCase() })}</Text>
-					{t('Encrypted_content_cannot_be_searched')}
-				</Callout>
-			)}
+			{room.encrypted && <EncryptedRoomSearchStatus room={room} />}
 		</Box>
 	);
 };
