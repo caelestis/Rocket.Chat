@@ -17,6 +17,7 @@ import { usePinMessageAction } from './usePinMessageAction';
 import { useReadReceiptsDetailsAction } from './useReadReceiptsDetailsAction';
 import { useReplyInDMAction } from './useReplyInDMAction';
 import { useReportMessageAction } from './useReportMessageAction';
+import { useSelectMessagesAction } from './useSelectMessagesAction';
 import { useShowMessageReactionsAction } from './useShowMessageReactionsAction';
 import { useStarMessageAction } from './useStarMessageAction';
 import { useTranscribeVoiceMessageAction } from './useTranscribeVoiceMessageAction';
@@ -71,6 +72,7 @@ const MessageToolbarActionMenu = ({ message, context, room, subscription, onChan
 		useReplyInDMAction(message, { room, subscription }),
 		useTranscribeVoiceMessageAction(message, { subscription }),
 		useCopyAction(message, { subscription }),
+		useSelectMessagesAction(message, { subscription }),
 		useEditMessageAction(message, { room, subscription }),
 		useDeleteMessageAction(message, { room, subscription }),
 		useReportMessageAction(message, { room, subscription }),
