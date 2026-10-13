@@ -16,7 +16,10 @@ const Attachments = ({ attachments, id, source, keyPrefix }: AttachmentsProps) =
 		<>
 			{attachments?.map((attachment, index) => {
 				const path = keyPrefix ? `${keyPrefix}-${index}` : String(index);
-				return <AttachmentsItem key={index} id={id} attachment={{ ...attachment }} source={source} path={path} />;
+				// A message with several files carries one `fileId` per attachment; the message-level
+				// id only identifies the first file, which would send every click to the gallery of that one.
+				const ownId = 'fileId' in attachment && typeof attachment.fileId === 'string' ? attachment.fileId : id;
+				return <AttachmentsItem key={index} id={ownId} attachment={{ ...attachment }} source={source} path={path} />;
 			})}
 		</>
 	);
