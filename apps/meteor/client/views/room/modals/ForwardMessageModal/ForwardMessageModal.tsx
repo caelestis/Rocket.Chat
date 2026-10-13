@@ -24,33 +24,35 @@ import { memo, useId } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { forwardDecryptedMessage } from './forwardDecryptedMessage';
+import { forwardMessages } from './forwardMessages';
 import UserAndRoomAutoCompleteMultiple from '../../../../components/UserAndRoomAutoCompleteMultiple';
 import UserAvatarChip from '../../../../components/UserAutoCompleteMultiple/UserAvatarChip';
 import { QuoteAttachment } from '../../../../components/message/content/attachments/QuoteAttachment';
-import { fetchDecryptedFiles } from '../../../../lib/files/fetchDecryptedFiles';
-import { getURL } from '../../../../lib/getURL';
-import { prependReplies } from '../../../../lib/utils/prependReplies';
 
 export type DMRecipient = MessageMention & { username: string };
 
 type ForwardMessageProps = {
 	onClose: () => void;
-	permalink: string;
-	message: IMessage;
+	/** Called once the messages were forwarded, before the dialog closes. */
+	onForwarded?: () => void;
+	/** Link of the single message being forwarded; omitted when several are. */
+	permalink?: string;
+	messages: IMessage[];
 	dmRecipients?: {
 		users: DMRecipient[];
 		forward: (users: DMRecipient[]) => Promise<unknown>;
 	};
 };
 
-const ForwardMessageModal = ({ onClose, permalink, message, dmRecipients }: ForwardMessageProps) => {
+const ForwardMessageModal = ({ onClose, onForwarded, permalink, messages, dmRecipients }: ForwardMessageProps) => {
 	const { t } = useTranslation();
 	const getUserAvatarPath = useUserAvatarPath();
 	const dispatchToastMessage = useToastMessageDispatch();
-	const { copy, hasCopied } = useClipboard(permalink);
-	const usersAndRoomsField = useId();
 	const useRealName = useSetting('UI_Use_Real_Name', false);
+	const { copy, hasCopied } = useClipboard(permalink ?? '');
+	const [message] = messages;
+	const single = messages.length === 1;
+	const usersAndRoomsField = useId();
 
 	const { control, watch } = useForm({
 		defaultValues: {
@@ -73,31 +75,11 @@ const ForwardMessageModal = ({ onClose, permalink, message, dmRecipients }: Forw
 				return dmRecipients.forward(dmRecipients.users.filter(({ username }) => dmUsernames.includes(username)));
 			}
 
-			if (encrypted) {
-				return forwardDecryptedMessage({
-					quote: {
-						author_name: String(displayName),
-						author_icon: getURL(`/avatar/${message.u.username}`, { full: true }),
-						author_link: permalink,
-						text: message.msg,
-						mrkdwn_in: ['text'],
-					},
-					roomIds: rooms,
-					files: await fetchDecryptedFiles(message),
-				});
-			}
-
-			const optionalMessage = '';
-			const curMsg = await prependReplies(optionalMessage, [message]);
-			const sendPayload = {
-				roomId: rooms,
-				text: curMsg,
-			};
-
-			return sendMessage(sendPayload);
+			return forwardMessages({ messages, roomIds: rooms, useRealName, postText: sendMessage });
 		},
 		onSuccess: () => {
 			dispatchToastMessage({ type: 'success', message: t('Message_has_been_forwarded') });
+			onForwarded?.();
 		},
 		onError: (error: any) => {
 			dispatchToastMessage({ type: 'error', message: error });
@@ -185,22 +167,29 @@ const ForwardMessageModal = ({ onClose, permalink, message, dmRecipients }: Forw
 						)}
 					</Field>
 					<Field>
-						<QuoteAttachment attachment={attachment} />
-						{encrypted && <FieldHint>{t('Forward_encrypted_message_hint')}</FieldHint>}
+						{single ? (
+							<QuoteAttachment attachment={attachment} />
+						) : (
+							<FieldHint>{t('Forward__count__messages', { count: messages.length })}</FieldHint>
+						)}
+						{messages.some(isE2EEMessage) && <FieldHint>{t('Forward_encrypted_message_hint')}</FieldHint>}
 					</Field>
 				</FieldGroup>
 			</ModalContent>
 			<ModalFooter>
 				<ButtonGroup>
-					<Button onClick={handleCopy} disabled={hasCopied}>
-						{hasCopied ? t('Copied') : t('Copy_Link')}
-					</Button>
+					{single && permalink && (
+						<Button onClick={handleCopy} disabled={hasCopied}>
+							{hasCopied ? t('Copied') : t('Copy_Link')}
+						</Button>
+					)}
 					<Button
 						disabled={!hasRecipients}
 						loading={sendMessageMutation.isPending}
 						onClick={() => sendMessageMutation.mutate()}
 						variant='primary'
 					>
+
 						{t('Forward')}
 					</Button>
 				</ButtonGroup>

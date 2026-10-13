@@ -20,6 +20,7 @@
     "one": "{{count}} message pruned",
     "other": "{{count}} messages pruned"
   },
+  "__count__messages_deleted": "{{count}} messages deleted",
   "__count__messages_selected": "{{count}} messages selected",
   "__count__participants_cannot_see_the_chat": {
     "one": "{{count}} person can't see the chat",
@@ -39,6 +40,7 @@
     "one": "{{count}} result found",
     "other": "{{count}} results found"
   },
+  "__count__selected_messages_cannot_be_deleted": "{{count}} of the selected messages cannot be deleted and will be skipped.",
   "__count__tags__and__count__conversations__period__": "{{count}} tags and {{conversations}} conversations, {{period}}",
   "__count__without__assignee__": "{{count}} without assignee",
   "__count__without__department__": "{{count}} without department",
@@ -2144,6 +2146,7 @@
   "Default_User_Timezone": "User's current timezone",
   "Default_value": "Default value",
   "Delete": "Delete",
+  "Delete__count__messages": "Delete {{count}} messages",
   "Delete_account": "Delete account",
   "Delete_account?": "Delete account?",
   "Delete_all_closed_chats": "Delete all closed chats",
@@ -2154,6 +2157,7 @@
   "Delete_Department?": "Delete department?",
   "Delete_File_Warning": "Deleting a file will delete it forever. This cannot be undone.",
   "Delete_message": "Delete message",
+  "Delete_messages_confirmation": "The selected messages will be deleted for everyone. This cannot be undone.",
   "Delete_my_account": "Delete my account",
   "Delete_Role_Warning": "This cannot be undone",
   "Delete_Role_Warning_Not_Enterprise": "This cannot be undone. You won't be able to create a new custom role, since that feature is no longer available for your current plan.",
@@ -3269,6 +3273,7 @@
   "Forgot_password_section": "Forgot password",
   "Format": "Format",
   "Forward": "Forward",
+  "Forward__count__messages": "Forward {{count}} messages",
   "Forward_chat": "Forward chat",
   "Forward_encrypted_message_hint": "The decrypted text, its author and files are copied. Files are uploaded again, and everything is encrypted anew for each encrypted room it is sent to.",
   "Forward_in_history": "Forward in history",
@@ -6326,6 +6331,7 @@
   "Select_file": "Select file",
   "Select_message_from_user": "Select message from {{username}}",
   "Select_message_from_user_with_preview": "Select message from {{username}}: {{message}}",
+  "Select_messages": "Select messages",
   "Select_messages_to_hide": "Select messages to hide",
   "Select_period": "Select period",
   "Select_recipient": "Select recipient",
