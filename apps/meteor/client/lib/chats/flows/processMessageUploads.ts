@@ -64,7 +64,7 @@ export const getAttachmentForFile = async (fileToUpload: EncryptedUpload): Promi
 	};
 };
 
-const getEncryptedContent = async (filesToUpload: readonly EncryptedUpload[], e2eRoom: E2ERoom, msg: string) => {
+export const getEncryptedContent = async (filesToUpload: readonly EncryptedUpload[], e2eRoom: E2ERoom, msg: string) => {
 	const attachments: FileAttachmentProps[] = [];
 
 	const arrayOfFiles = await Promise.all(

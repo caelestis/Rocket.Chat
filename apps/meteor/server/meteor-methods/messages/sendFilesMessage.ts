@@ -50,8 +50,10 @@ export const sendFilesMessage = async (
 	check(
 		msgData,
 		Match.Maybe({
+			_id: Match.Optional(String),
 			msg: Match.Optional(String),
 			tmid: Match.Optional(String),
+			e2eMentions: Match.Optional(Object),
 			t: Match.Optional(String),
 			attachments: Match.Optional([Match.Any]),
 			content: Match.Optional(

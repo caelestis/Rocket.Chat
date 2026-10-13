@@ -11,6 +11,7 @@ import { useAudioMessageAction } from './hooks/useAudioMessageAction';
 import { useCreateDiscussionAction } from './hooks/useCreateDiscussionAction';
 import { useFileUploadAction } from './hooks/useFileUploadAction';
 import { useMessageboxAppsActionButtons } from './hooks/useMessageboxAppsActionButtons';
+import { useScheduleMessageAction } from './hooks/useScheduleMessageAction';
 import { useShareLocationAction } from './hooks/useShareLocationAction';
 import { useTimestampAction } from './hooks/useTimestampAction';
 import { useVideoMessageAction } from './hooks/useVideoMessageAction';
@@ -60,6 +61,7 @@ const MessageBoxActionsToolbar = ({
 	const fileUploadAction = useFileUploadAction(disableBasicActions);
 	const createDiscussionAction = useCreateDiscussionAction(disableBasicActions, room);
 	const shareLocationAction = useShareLocationAction(disableBasicActions, room, tmid);
+	const scheduleMessageAction = useScheduleMessageAction(disableBasicActions, room);
 	const timestampAction = useTimestampAction(!canSend || isRecording, chatContext.composer);
 
 	const apps = useMessageboxAppsActionButtons();
@@ -71,6 +73,7 @@ const MessageBoxActionsToolbar = ({
 		...(!isHidden(hiddenActions, fileUploadAction) && { fileUploadAction }),
 		...(!isHidden(hiddenActions, createDiscussionAction) && { createDiscussionAction }),
 		...(!isHidden(hiddenActions, shareLocationAction) && { shareLocationAction }),
+		...(scheduleMessageAction && !isHidden(hiddenActions, scheduleMessageAction) && { scheduleMessageAction }),
 		...(timestampAction && !isHidden(hiddenActions, timestampAction) && { timestampAction }),
 	};
 
@@ -80,6 +83,10 @@ const MessageBoxActionsToolbar = ({
 	const insert = [];
 
 	createNew.push(allActions.createDiscussionAction);
+
+	if (allActions.scheduleMessageAction) {
+		createNew.push(allActions.scheduleMessageAction);
+	}
 
 	if (allActions.timestampAction) {
 		insert.push(allActions.timestampAction);

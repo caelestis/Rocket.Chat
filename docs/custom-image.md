@@ -86,4 +86,7 @@ on no longer serves its security archive, so even upstream's own package list fa
 to install there today.
 
 Everything else is code. First-run settings the features add (`Transcription_*`,
-`Notifications_On_Reactions`) register themselves on startup with safe defaults.
+`Notifications_On_Reactions`, `ScheduledMessages_*`) register themselves on startup
+with safe defaults. Permissions the fork adds are created on every boot by
+`apps/meteor/server/startup/forkPermissions.ts`, because upstream only upserts its
+permission list when the server version changes, and the fork keeps upstream's version.
