@@ -45,7 +45,7 @@ const ForwardMessageAction = ({ message, room }: ForwardMessageActionProps) => {
 				const permalink = await getPermaLink(message._id);
 				setModal(
 					<ForwardMessageModal
-						message={message}
+						messages={[message]}
 						permalink={permalink}
 						onClose={() => {
 							setModal(null);

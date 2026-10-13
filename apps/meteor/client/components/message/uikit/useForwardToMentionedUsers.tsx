@@ -47,7 +47,7 @@ export const useForwardToMentionedUsers = (rid: IRoom['_id'], mid: IMessage['_id
 				});
 
 			setModal(
-				<ForwardMessageModal message={message} permalink={permalink} dmRecipients={{ users, forward }} onClose={() => setModal(null)} />,
+				<ForwardMessageModal messages={[message]} permalink={permalink} dmRecipients={{ users, forward }} onClose={() => setModal(null)} />,
 			);
 		} catch (error) {
 			dispatchToastMessage({ type: 'error', message: error });

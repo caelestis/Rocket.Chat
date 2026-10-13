@@ -3,6 +3,8 @@ import { MessageFooterCallout, MessageFooterCalloutContent } from '@rocket.chat/
 import { useTranslation } from 'react-i18next';
 
 import type { ComposerMessageProps } from './ComposerMessage';
+import SelectedMessagesActions from './selection/SelectedMessagesActions';
+import { useBulkSelection } from './selection/bulkSelection';
 import { useCountSelected, useClearSelection, useAvailableMessagesCount } from '../MessageList/contexts/SelectedMessagesContext';
 
 const ComposerSelectMessages = ({ onClickSelectAll }: Pick<ComposerMessageProps, 'onClickSelectAll'>) => {
@@ -11,6 +13,7 @@ const ComposerSelectMessages = ({ onClickSelectAll }: Pick<ComposerMessageProps,
 	const clearSelection = useClearSelection();
 	const countSelected = useCountSelected();
 	const countAvailable = useAvailableMessagesCount();
+	const bulk = useBulkSelection((state) => state.active);
 
 	return (
 		<MessageFooterCallout>
@@ -18,12 +21,18 @@ const ComposerSelectMessages = ({ onClickSelectAll }: Pick<ComposerMessageProps,
 				{t('__count__messages_selected', { count: countSelected })}
 			</MessageFooterCalloutContent>
 			<ButtonGroup>
-				<Button size='small' disabled={countSelected === 0} onClick={clearSelection}>
-					{t('Clear_selection')}
-				</Button>
-				<Button icon='arrow-up' size='small' variant='primary' disabled={countAvailable === 0} onClick={onClickSelectAll}>
-					{t('Select__count__messages', { count: countAvailable })}
-				</Button>
+				{bulk ? (
+					<SelectedMessagesActions />
+				) : (
+					<>
+						<Button size='small' disabled={countSelected === 0} onClick={clearSelection}>
+							{t('Clear_selection')}
+						</Button>
+						<Button icon='arrow-up' size='small' variant='primary' disabled={countAvailable === 0} onClick={onClickSelectAll}>
+							{t('Select__count__messages', { count: countAvailable })}
+						</Button>
+					</>
+				)}
 			</ButtonGroup>
 		</MessageFooterCallout>
 	);
