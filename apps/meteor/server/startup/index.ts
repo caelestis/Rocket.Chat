@@ -2,6 +2,7 @@ import './appcache';
 import './callbacks';
 import { ensureMessagesTextIndex } from './ensureMessagesTextIndex';
 import './coreApps';
+import { ensureForkPermissions } from './forkPermissions';
 import { generateFederationKeys } from './generateKeys';
 import './presenceTroubleshoot';
 import './disconnectGracePeriod';
@@ -13,6 +14,7 @@ import { isRunningMs } from '../lib/isRunningMs';
 
 export const startup = async () => {
 	await performMigrationProcedure();
+	await ensureForkPermissions();
 
 	await generateFederationKeys();
 

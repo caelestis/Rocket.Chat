@@ -45,6 +45,7 @@ export type * from './import';
 export type * from './IIncomingMessage';
 export type * from './IExportOperation';
 export type * from './INotification';
+export type * from './IScheduledMessage';
 export * from './INps';
 
 export type * from './ISession';
