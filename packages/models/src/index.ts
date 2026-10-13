@@ -35,6 +35,7 @@ import type {
 	ILoginServiceConfigurationModel,
 	IMessagesModel,
 	INotificationQueueModel,
+	IScheduledMessagesModel,
 	INpsModel,
 	INpsVoteModel,
 	IOAuthAppsModel,
@@ -170,6 +171,7 @@ export const Messages = proxify<IMessagesModel>('IMessagesModel');
 export const MediaCalls = proxify<IMediaCallsModel>('IMediaCallsModel');
 export const MediaCallNegotiations = proxify<IMediaCallNegotiationsModel>('IMediaCallNegotiationsModel');
 export const NotificationQueue = proxify<INotificationQueueModel>('INotificationQueueModel');
+export const ScheduledMessages = proxify<IScheduledMessagesModel>('IScheduledMessagesModel');
 export const Nps = proxify<INpsModel>('INpsModel');
 export const NpsVote = proxify<INpsVoteModel>('INpsVoteModel');
 export const OAuthApps = proxify<IOAuthAppsModel>('IOAuthAppsModel');

@@ -31,6 +31,7 @@ import { createSetupWSettings } from './setup-wizard';
 import { createSlackBridgeSettings } from './slackbridge';
 import { createSmarshSettings } from './smarsh';
 import { createThreadSettings } from './threads';
+import { createScheduledMessagesSettings } from './scheduled-messages';
 import { createTranscriptionSettings } from './transcription';
 import { createTroubleshootSettings } from './troubleshoot';
 import { createUserDataSettings } from './userDataDownload';
@@ -66,6 +67,7 @@ await Promise.all([
 	createOmniSettings(),
 	createPushSettings(),
 	createTranscriptionSettings(),
+	createScheduledMessagesSettings(),
 	createRateLimitSettings(),
 	createRetentionSettings(),
 	createSetupWSettings(),
