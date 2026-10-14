@@ -4,6 +4,7 @@ import ForwardMessageAction from './actions/ForwardMessageAction';
 import JumpToMessageAction from './actions/JumpToMessageAction';
 import QuoteMessageAction from './actions/QuoteMessageAction';
 import ReactionMessageAction from './actions/ReactionMessageAction';
+import RemindMessageAction from './actions/RemindMessageAction';
 
 export type ThreadsItemsProps = {
 	message: IMessage;
@@ -17,6 +18,7 @@ const ThreadsItems = ({ message, room, subscription }: ThreadsItemsProps) => {
 			<ReactionMessageAction message={message} room={room} subscription={subscription} />
 			<QuoteMessageAction message={message} subscription={subscription} />
 			<ForwardMessageAction message={message} room={room} />
+			<RemindMessageAction message={message} subscription={subscription} />
 			<JumpToMessageAction id='jump-to-message' message={message} />
 		</>
 	);

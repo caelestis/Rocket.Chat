@@ -12,6 +12,7 @@ import NavBarOmnichannelGroup from '../../navbar/NavBarOmnichannelGroup';
 import NavBarItemDirectoryPage from '../../navbar/NavBarPagesGroup/NavBarItemDirectoryPage';
 import NavBarItemHomePage from '../../navbar/NavBarPagesGroup/NavBarItemHomePage';
 import NavBarItemMarketPlaceMenu from '../../navbar/NavBarPagesGroup/NavBarItemMarketPlaceMenu';
+import NavBarItemRemindersPage from '../../navbar/NavBarPagesGroup/NavBarItemRemindersPage';
 import { NavBarItemAdministrationMenu, UserMenu } from '../../navbar/NavBarSettingsToolbar';
 import { useOmnichannelEnabled } from '../../views/omnichannel/hooks/useOmnichannelEnabled';
 
@@ -48,6 +49,7 @@ const SidebarRail = () => {
 					<SidebarRailSort />
 					<SidebarRailCreateNew />
 					<NavBarItemDirectoryPage title={t('Directory')} />
+					<NavBarItemRemindersPage title={t('Message_reminders')} />
 					{showMarketplace && <NavBarItemMarketPlaceMenu />}
 				</NavBarGroup>
 				<SidebarRailDivider />

@@ -4,6 +4,7 @@ import ForwardMessageAction from './actions/ForwardMessageAction';
 import JumpToMessageAction from './actions/JumpToMessageAction';
 import QuoteMessageAction from './actions/QuoteMessageAction';
 import ReactionMessageAction from './actions/ReactionMessageAction';
+import RemindMessageAction from './actions/RemindMessageAction';
 import ReplyInThreadMessageAction from './actions/ReplyInThreadMessageAction';
 
 export type MobileItemsProps = {
@@ -19,6 +20,7 @@ const MobileItems = ({ message, room, subscription }: MobileItemsProps) => {
 			<QuoteMessageAction message={message} subscription={subscription} />
 			<ReplyInThreadMessageAction message={message} room={room} subscription={subscription} />
 			<ForwardMessageAction message={message} room={room} />
+			<RemindMessageAction message={message} subscription={subscription} />
 			<JumpToMessageAction id='jump-to-message' message={message} />
 		</>
 	);

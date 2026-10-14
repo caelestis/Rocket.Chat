@@ -1,5 +1,6 @@
 import { Logger } from '@rocket.chat/logger';
 
+import { messageRemindersCron } from '../cron/messageReminders';
 import { npsCron } from '../cron/nps';
 import { oembedCron } from '../cron/oembed';
 import { scheduledMessagesCron } from '../cron/scheduledMessages';
@@ -20,6 +21,7 @@ export const startCronJobs = async (): Promise<void> => {
 		temporaryUploadCleanupCron(),
 		videoConferencesCron(),
 		scheduledMessagesCron(),
+		messageRemindersCron(),
 	]);
 	userDataDownloadsCron();
 };

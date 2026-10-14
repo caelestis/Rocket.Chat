@@ -44,6 +44,7 @@ import {
 	ModerationReportsRaw,
 	NotificationQueueRaw,
 	ScheduledMessagesRaw,
+	MessageRemindersRaw,
 	NpsRaw,
 	NpsVoteRaw,
 	OAuthAccessTokensRaw,
@@ -133,6 +134,7 @@ registerModel('IMigrationsModel', new MigrationsRaw(db));
 registerModel('IModerationReportsModel', new ModerationReportsRaw(db));
 registerModel('INotificationQueueModel', new NotificationQueueRaw(db));
 registerModel('IScheduledMessagesModel', new ScheduledMessagesRaw(db));
+registerModel('IMessageRemindersModel', new MessageRemindersRaw(db));
 registerModel('INpsModel', new NpsRaw(db));
 registerModel('INpsVoteModel', new NpsVoteRaw(db));
 registerModel('IOAuthAccessTokensModel', new OAuthAccessTokensRaw(db));

@@ -19,6 +19,7 @@ import { createLayoutSettings } from './layout';
 import { createLdapSettings } from './ldap';
 import { createLogSettings } from './logs';
 import { createMessageSettings } from './message';
+import { createMessageRemindersSettings } from './message-reminders';
 import { createMetaSettings } from './meta';
 import { createMiscSettings } from './misc';
 import { createMobileSettings } from './mobile';
@@ -27,11 +28,11 @@ import { createOmniSettings } from './omnichannel';
 import { createPushSettings } from './push';
 import { createRateLimitSettings } from './rate';
 import { createRetentionSettings } from './retention-policy';
+import { createScheduledMessagesSettings } from './scheduled-messages';
 import { createSetupWSettings } from './setup-wizard';
 import { createSlackBridgeSettings } from './slackbridge';
 import { createSmarshSettings } from './smarsh';
 import { createThreadSettings } from './threads';
-import { createScheduledMessagesSettings } from './scheduled-messages';
 import { createTranscriptionSettings } from './transcription';
 import { createTroubleshootSettings } from './troubleshoot';
 import { createUserDataSettings } from './userDataDownload';
@@ -68,6 +69,7 @@ await Promise.all([
 	createPushSettings(),
 	createTranscriptionSettings(),
 	createScheduledMessagesSettings(),
+	createMessageRemindersSettings(),
 	createRateLimitSettings(),
 	createRetentionSettings(),
 	createSetupWSettings(),

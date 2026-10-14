@@ -19,6 +19,7 @@ import { useJumpToDateRoomAction } from './hooks/roomActions/useJumpToDateRoomAc
 import { useMediaCallRoomAction } from './hooks/roomActions/useMediaCallRoomAction';
 import { useMembersListRoomAction } from './hooks/roomActions/useMembersListRoomAction';
 import { useMentionsRoomAction } from './hooks/roomActions/useMentionsRoomAction';
+import { useMessageRemindersRoomAction } from './hooks/roomActions/useMessageRemindersRoomAction';
 import { useOutlookCalenderRoomAction } from './hooks/roomActions/useOutlookCalenderRoomAction';
 import { usePinnedMessagesRoomAction } from './hooks/roomActions/usePinnedMessagesRoomAction';
 import { usePushNotificationsRoomAction } from './hooks/roomActions/usePushNotificationsRoomAction';
@@ -63,6 +64,7 @@ export const roomActionHooks = [
 	useRocketSearchRoomAction,
 	useJumpToDateRoomAction,
 	useScheduledMessagesRoomAction,
+	useMessageRemindersRoomAction,
 	useRoomInfoRoomAction,
 	useStarredMessagesRoomAction,
 	useTeamChannelsRoomAction,
