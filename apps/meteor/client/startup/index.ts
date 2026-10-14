@@ -7,6 +7,7 @@ import './callbacks';
 import './deviceManagement';
 import './incomingMessages';
 import './livechatEnterprise';
+import './messageReminders';
 import './roles';
 import './routes';
 import './slashCommands';

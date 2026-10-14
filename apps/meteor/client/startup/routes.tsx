@@ -29,6 +29,7 @@ const NotFoundPage = lazy(() => import('../views/notFound/NotFoundPage'));
 const CallHistoryRoute = lazy(() => import('../views/mediaCallHistory/CallHistoryRoute'));
 const SidebarRailCallPanel = lazy(() => import('../sidebar/SidebarRail/SidebarRailCallPanel'));
 const SearchPage = lazy(() => import('../views/search/SearchPage'));
+const MessageRemindersPage = lazy(() => import('../views/messageReminders'));
 
 declare module '@rocket.chat/ui-contexts' {
 	interface IRouterPaths {
@@ -119,6 +120,10 @@ declare module '@rocket.chat/ui-contexts' {
 		'search': {
 			pathname: '/search';
 			pattern: '/search';
+		};
+		'message-reminders': {
+			pathname: '/reminders';
+			pattern: '/reminders';
 		};
 	}
 }
@@ -262,6 +267,15 @@ router.defineRoutes([
 		element: appLayout.wrap(
 			<MainLayout>
 				<SearchPage />
+			</MainLayout>,
+		),
+	},
+	{
+		path: '/reminders',
+		id: 'message-reminders',
+		element: appLayout.wrap(
+			<MainLayout>
+				<MessageRemindersPage />
 			</MainLayout>,
 		),
 	},
