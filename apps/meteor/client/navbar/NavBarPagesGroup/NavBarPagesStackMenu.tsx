@@ -21,7 +21,8 @@ const NavBarPagesStackMenu = (props: NavBarPagesStackMenuProps) => {
 	});
 
 	const currentRoute = useCurrentRoutePath();
-	const pressed = currentRoute?.includes('/directory') || currentRoute?.includes('/home');
+	const remindersEnabled = useSetting('MessageReminders_Enabled', true);
+	const pressed = currentRoute?.includes('/directory') || currentRoute?.includes('/home') || currentRoute?.includes('/reminders');
 
 	const items = [
 		showHome && {
@@ -35,6 +36,12 @@ const NavBarPagesStackMenu = (props: NavBarPagesStackMenuProps) => {
 			icon: 'notebook-hashtag',
 			content: t('Directory'),
 			onClick: () => router.navigate('/directory'),
+		},
+		remindersEnabled && {
+			id: 'message-reminders',
+			icon: 'bell',
+			content: t('Message_reminders'),
+			onClick: () => router.navigate('/reminders'),
 		},
 	].filter(Boolean) as GenericMenuItemProps[];
 
