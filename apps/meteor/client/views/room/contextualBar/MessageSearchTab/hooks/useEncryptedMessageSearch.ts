@@ -14,7 +14,7 @@ export const useEncryptedMessageSearch = ({ room, searchText, limit }: { room: I
 	const index = useEncryptedSearchStore((state) => state.byRoom[room._id] ?? emptyIndex);
 	const live = Messages.use((state) => state.records);
 
-	const data = useMemo(() => {
+	const matches = useMemo(() => {
 		if (!searchText.trim()) {
 			return [];
 		}
@@ -24,8 +24,11 @@ export const useEncryptedMessageSearch = ({ room, searchText, limit }: { room: I
 				inRoom.push(message);
 			}
 		});
-		return searchDecryptedMessages([...index.messages, ...inRoom], searchText, limit);
-	}, [index.messages, live, room._id, searchText, limit]);
+		return searchDecryptedMessages([...index.messages, ...inRoom], searchText);
+	}, [index.messages, live, room._id, searchText]);
+
+	// The list asks for more whenever its data changes, so a larger limit must not hand it a new list of the same results.
+	const data = useMemo(() => (matches.length > limit ? matches.slice(0, limit) : matches), [matches, limit]);
 
 	return {
 		index,

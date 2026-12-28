@@ -1,12 +1,21 @@
 import type { IMessage, MessageAttachment } from '@rocket.chat/core-typings';
 
-const attachmentText = (attachment: MessageAttachment): string =>
-	[attachment.title, attachment.description, attachment.text, 'author_name' in attachment ? attachment.author_name : undefined]
-		.filter((part): part is string => typeof part === 'string' && part.length > 0)
-		.join(' ');
+const isText = (part: unknown): part is string => typeof part === 'string' && part.length > 0;
 
-const haystackOf = (message: IMessage): string =>
-	[message.msg, ...(message.attachments ?? []).map(attachmentText)].filter(Boolean).join('\n').toLowerCase();
+/** History comes from the server as it was stored, so an attachment may be anything an integration once sent. */
+const attachmentText = (attachment: MessageAttachment | null | undefined): string => {
+	if (!attachment || typeof attachment !== 'object') {
+		return '';
+	}
+	return [attachment.title, attachment.description, attachment.text, 'author_name' in attachment ? attachment.author_name : undefined]
+		.filter(isText)
+		.join(' ');
+};
+
+const haystackOf = (message: IMessage): string => {
+	const attachments = Array.isArray(message.attachments) ? message.attachments : [];
+	return [message.msg, ...attachments.map(attachmentText)].filter(isText).join('\n').toLowerCase();
+};
 
 /**
  * Case-insensitive search over decrypted messages: every word of the query must appear in
