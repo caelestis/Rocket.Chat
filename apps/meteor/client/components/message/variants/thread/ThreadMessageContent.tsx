@@ -13,6 +13,7 @@ import Attachments from '../../content/Attachments';
 import BroadcastMetrics from '../../content/BroadcastMetrics';
 import Location from '../../content/Location';
 import MessageActions from '../../content/MessageActions';
+import MessageEncryptedTranslation from '../../content/MessageEncryptedTranslation';
 import MessageTranscription from '../../content/MessageTranscription';
 import Reactions from '../../content/Reactions';
 import UrlPreviews from '../../content/UrlPreviews';
@@ -81,6 +82,8 @@ const ThreadMessageContent = ({ message }: ThreadMessageContentProps) => {
 			)}
 
 			<MessageTranscription mid={message._id} />
+
+			<MessageEncryptedTranslation message={message} />
 
 			{oembedEnabled && !!normalizedMessage.urls?.length && <UrlPreviews urls={normalizedMessage.urls} />}
 

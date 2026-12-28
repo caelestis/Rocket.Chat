@@ -27,6 +27,7 @@ export const loggerMiddleware =
 			{
 				redact: [
 					'payload.password', // Potentially logged by v1/login
+					'payload.texts', // Decrypted message text sent to v1/autotranslate.translateText
 				],
 			},
 		);

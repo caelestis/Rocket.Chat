@@ -301,6 +301,14 @@ export const createMessageSettings = () =>
 			enableQuery: [{ _id: 'AutoTranslate_Enabled', value: true }],
 		});
 
+		await this.add('AutoTranslate_E2EE_Enabled', false, {
+			type: 'boolean',
+			group: 'Message',
+			section: 'AutoTranslate',
+			public: true,
+			enableQuery: [{ _id: 'AutoTranslate_Enabled', value: true }],
+		});
+
 		await this.add('AutoTranslate_ServiceProvider', 'google-translate', {
 			type: 'select',
 			group: 'Message',

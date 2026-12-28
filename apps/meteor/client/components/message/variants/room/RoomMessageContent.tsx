@@ -15,6 +15,7 @@ import BroadcastMetrics from '../../content/BroadcastMetrics';
 import DiscussionMetrics from '../../content/DiscussionMetrics';
 import Location from '../../content/Location';
 import MessageActions from '../../content/MessageActions';
+import MessageEncryptedTranslation from '../../content/MessageEncryptedTranslation';
 import MessageTranscription from '../../content/MessageTranscription';
 import Reactions from '../../content/Reactions';
 import ThreadMetrics from '../../content/ThreadMetrics';
@@ -85,6 +86,8 @@ const RoomMessageContent = ({ message, unread, all, mention, searchText }: RoomM
 			)}
 
 			<MessageTranscription mid={message._id} />
+
+			<MessageEncryptedTranslation message={message} />
 
 			{normalizedMessage.blocks && (
 				<UiKitMessageBlock rid={normalizedMessage.rid} mid={normalizedMessage._id} blocks={normalizedMessage.blocks} />

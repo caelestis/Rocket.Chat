@@ -22,6 +22,7 @@ import { useShowMessageReactionsAction } from './useShowMessageReactionsAction';
 import { useStarMessageAction } from './useStarMessageAction';
 import { useTranscribeVoiceMessageAction } from './useTranscribeVoiceMessageAction';
 import { useTranslateAction } from './useTranslateAction';
+import { useTranslateEncryptedMessageAction } from './useTranslateEncryptedMessageAction';
 import { useUnFollowMessageAction } from './useUnFollowMessageAction';
 import { useUnpinMessageAction } from './useUnpinMessageAction';
 import { useUnstarMessageAction } from './useUnstarMessageAction';
@@ -69,6 +70,7 @@ const MessageToolbarActionMenu = ({ message, context, room, subscription, onChan
 		useViewOriginalTranslationAction(message, { room, subscription }),
 		useReplyInDMAction(message, { room, subscription }),
 		useTranscribeVoiceMessageAction(message, { subscription }),
+		useTranslateEncryptedMessageAction(message, { subscription }),
 		useCopyAction(message, { subscription }),
 		useSelectMessagesAction(message, { subscription }),
 		useEditMessageAction(message, { room, subscription }),

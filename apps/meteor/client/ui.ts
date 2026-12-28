@@ -14,6 +14,7 @@ import { useChannelSettingsRoomAction } from './hooks/roomActions/useChannelSett
 import { useCleanHistoryRoomAction } from './hooks/roomActions/useCleanHistoryRoomAction';
 import { useDiscussionsRoomAction } from './hooks/roomActions/useDiscussionsRoomAction';
 import { useE2EERoomAction } from './hooks/roomActions/useE2EERoomAction';
+import { useEncryptedAutoTranslateRoomAction } from './hooks/roomActions/useEncryptedAutoTranslateRoomAction';
 import { useExportMessagesRoomAction } from './hooks/roomActions/useExportMessagesRoomAction';
 import { useGameCenterRoomAction } from './hooks/roomActions/useGameCenterRoomAction';
 import { useJumpToDateRoomAction } from './hooks/roomActions/useJumpToDateRoomAction';
@@ -53,6 +54,7 @@ export const roomActionHooks = [
 	useContactProfileRoomAction,
 	useDiscussionsRoomAction,
 	useE2EERoomAction,
+	useEncryptedAutoTranslateRoomAction,
 	useExportMessagesRoomAction,
 	useGameCenterRoomAction,
 	useBannedUsersRoomAction,
