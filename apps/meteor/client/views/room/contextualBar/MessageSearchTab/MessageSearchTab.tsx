@@ -24,6 +24,7 @@ import ResultsLiveRegion from '../../../../components/ResultsLiveRegion';
 import RoomMessage from '../../../../components/message/variants/RoomMessage';
 import SystemMessage from '../../../../components/message/variants/SystemMessage';
 import { useFormatDate } from '../../../../hooks/useFormatDate';
+import { highlightPatternOf } from '../../../../lib/e2ee/search/highlightPattern';
 import MessageListErrorBoundary from '../../MessageList/MessageListErrorBoundary';
 import { isMessageNewDay } from '../../MessageList/lib/isMessageNewDay';
 import MessageListProvider from '../../MessageList/providers/MessageListProvider';
@@ -52,6 +53,7 @@ const MessageSearchTab = () => {
 	const local = useEncryptedMessageSearch({ room, searchText, limit });
 	const { isSuccess, data: messageSearchData, isPending } = encrypted ? local : remote;
 	const itemCount = messageSearchData?.length ?? 0;
+	const markedText = encrypted ? highlightPatternOf(searchText) : searchText;
 
 	return (
 		<ContextualbarDialog>
@@ -107,7 +109,7 @@ const MessageSearchTab = () => {
 																			mention={mention}
 																			all={all}
 																			context='search'
-																			searchText={searchText}
+																			searchText={markedText}
 																			showUserAvatar={showUserAvatar}
 																		/>
 																	)}
@@ -115,7 +117,10 @@ const MessageSearchTab = () => {
 															);
 														}}
 														endReached={() => {
-															setLimit((limit) => limit + pageSize);
+															// A list shorter than the limit has no more to show; asking again would only re-render it.
+															if (messageSearchData.length >= limit) {
+																setLimit((limit) => limit + pageSize);
+															}
 														}}
 													/>
 												</VirtualizedScrollbars>

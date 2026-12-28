@@ -25,6 +25,16 @@ export type GazzodownTextProps = {
 	searchText?: string;
 };
 
+/** Search text is marked as a pattern when it is one; anything else the viewer typed is marked literally. */
+const isRegExpSource = (text: string): boolean => {
+	try {
+		new RegExp(`(${text})`);
+		return true;
+	} catch {
+		return false;
+	}
+};
+
 const GazzodownText = ({ mentions, channels, searchText, children }: GazzodownTextProps) => {
 	const [userLanguage] = useLocalStorage('userLanguage', 'en');
 
@@ -49,7 +59,9 @@ const GazzodownText = ({ mentions, channels, searchText, children }: GazzodownTe
 			return;
 		}
 
-		return (): RegExp => new RegExp(`(${searchText})(?![^<]*>)`, 'gi');
+		const source = `(${isRegExpSource(searchText) ? searchText : escapeRegExp(searchText)})(?![^<]*>)`;
+
+		return (): RegExp => new RegExp(source, 'gi');
 	}, [searchText]);
 
 	const convertAsciiToEmoji = useUserPreference<boolean>('convertAsciiEmoji', true);

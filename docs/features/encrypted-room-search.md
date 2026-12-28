@@ -25,6 +25,10 @@ Design choices worth keeping:
   before the viewer joined, stay in the index as they are, so their author and date
   still match but their text does not.
 - Global search is hidden for encrypted rooms; the index is per room by design.
+- The query is matched word by word as plain text, and the matches are marked the same
+  way: `highlightPatternOf` escapes every word before the result list compiles it. The
+  server-backed search hands its text to the list as a pattern, which a `(` or a `[`
+  typed here would turn into a syntax error while rendering.
 - Nothing changes on the server. Page size is 100, the default `API_Upper_Count_Limit`;
   raising that setting makes the load take fewer requests.
 
