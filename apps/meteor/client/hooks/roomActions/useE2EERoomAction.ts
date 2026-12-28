@@ -15,6 +15,7 @@ import EnableE2EEModal from '../../views/room/modals/E2EEModals/EnableE2EEModal'
 
 export const useE2EERoomAction = () => {
 	const enabled = useSetting('E2E_Enable', false);
+	const lockedOn = useSetting('E2E_Prevent_Disabling_Encryption', false);
 	const room = useRoom();
 	const subscription = useRoomSubscription();
 	const e2eeState = useE2EEState();
@@ -111,6 +112,11 @@ export const useE2EERoomAction = () => {
 				tooltip: t('core.E2E_unavailable_for_federation'),
 				disabled: true,
 			}),
+			...(enabledOnRoom &&
+				lockedOn && {
+					tooltip: t('E2E_encryption_cannot_be_disabled'),
+					disabled: true,
+				}),
 		};
-	}, [enabled, permitted, federated, t, enabledOnRoom, action]);
+	}, [enabled, permitted, federated, t, enabledOnRoom, lockedOn, action]);
 };

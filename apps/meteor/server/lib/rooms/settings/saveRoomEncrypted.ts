@@ -1,9 +1,10 @@
 import { Message, ClientSafeError } from '@rocket.chat/core-services';
-import type { IUser } from '@rocket.chat/core-typings';
+import type { IRoom, IUser } from '@rocket.chat/core-typings';
 import { isRegisterUser } from '@rocket.chat/core-typings';
 import { Rooms, Subscriptions } from '@rocket.chat/models';
 import type { UpdateResult } from 'mongodb';
 
+import { assertRoomEncryptionStaysEnabled } from '../../e2e/assertRoomEncryptionStaysEnabled';
 import { notifyOnSubscriptionChangedByRoomId } from '../../notifyListener';
 
 export const saveRoomEncrypted = async function (rid: string, encrypted: boolean, user: IUser, sendMessage = true): Promise<UpdateResult> {
@@ -11,6 +12,13 @@ export const saveRoomEncrypted = async function (rid: string, encrypted: boolean
 		throw new ClientSafeError('invalid-user', 'Invalid user', {
 			function: 'RocketChat.saveRoomEncrypted',
 		});
+	}
+
+	if (!encrypted) {
+		const room = await Rooms.findOneById<Pick<IRoom, '_id' | 'encrypted'>>(rid, { projection: { encrypted: 1 } });
+		if (room) {
+			assertRoomEncryptionStaysEnabled(room, { encrypted });
+		}
 	}
 
 	const update = await Rooms.saveEncryptedById(rid, encrypted);

@@ -6,6 +6,7 @@ import { Rooms, Subscriptions, Users } from '@rocket.chat/models';
 import { RoomSettingsEnum } from '../../../definition/IRoomTypeConfig';
 import { hasPermissionAsync } from '../../lib/authorization/hasPermission';
 import { isABACManagedRoom } from '../../lib/authorization/isABACManagedRoom';
+import { assertRoomEncryptionStaysEnabled } from '../../lib/e2e/assertRoomEncryptionStaysEnabled';
 import { SystemLogger } from '../../lib/logger/system';
 import { updateAndNotifyParentRoomWithParentMessage } from '../../lib/messaging/discussions/updateAndNotifyParentRoomWithParentMessage';
 import { notifyOnRoomChangedById } from '../../lib/notifyListener';
@@ -109,6 +110,8 @@ const validators: RoomSettingsValidators = {
 			return;
 		}
 
+		assertRoomEncryptionStaysEnabled(room, { type: value });
+
 		if (value === 'c' && (!room.teamId || room.teamMain) && !(await hasPermissionAsync(userId, 'create-c'))) {
 			throw new ClientSafeError('error-action-not-allowed', 'Changing a private group to a public channel is not allowed', {
 				method: 'saveRoomSettings',
@@ -167,6 +170,8 @@ const validators: RoomSettingsValidators = {
 	},
 	async encrypted({ userId, value, room, rid }) {
 		if (value !== room.encrypted) {
+			assertRoomEncryptionStaysEnabled(room, { encrypted: value });
+
 			if (!roomCoordinator.getRoomDirectives(room.t).allowRoomSettingChange(room, RoomSettingsEnum.E2E)) {
 				throw new ClientSafeError('error-action-not-allowed', 'Only groups or direct channels can enable encryption', {
 					method: 'saveRoomSettings',
