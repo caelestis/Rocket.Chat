@@ -50,9 +50,7 @@ const ScheduleMessageModal = ({ initialValue, title, confirmLabel, onConfirm, on
 
 	return (
 		<Modal
-			is='form'
-			onSubmit={async (event: React.FormEvent) => {
-				event.preventDefault();
+			onSubmit={async () => {
 				if (tooSoon || tooFar) {
 					return;
 				}
@@ -90,7 +88,7 @@ const ScheduleMessageModal = ({ initialValue, title, confirmLabel, onConfirm, on
 			<ModalFooter>
 				<ButtonGroup>
 					<Button onClick={onClose}>{t('Cancel')}</Button>
-					<Button type='submit' primary disabled={tooSoon || tooFar} loading={busy}>
+					<Button type='submit' variant='primary' disabled={tooSoon || tooFar} loading={busy}>
 						{confirmLabel ?? t('Schedule')}
 					</Button>
 				</ButtonGroup>

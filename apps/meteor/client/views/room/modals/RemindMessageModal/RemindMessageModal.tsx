@@ -14,11 +14,11 @@ import {
 	ModalHeader,
 	ModalTitle,
 } from '@rocket.chat/fuselage';
+import { useFormatDateAndTime } from '@rocket.chat/ui-client';
 import { useSetting } from '@rocket.chat/ui-contexts';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useFormatDateAndTime } from '../../../../hooks/useFormatDateAndTime';
 import { reminderPresets } from '../../../../lib/messageReminders/reminderPresets';
 
 type RemindMessageModalProps = {
@@ -63,9 +63,7 @@ const RemindMessageModal = ({ initialValue, onConfirm, onClose }: RemindMessageM
 
 	return (
 		<Modal
-			is='form'
-			onSubmit={async (event: React.FormEvent) => {
-				event.preventDefault();
+			onSubmit={async () => {
 				if (tooSoon || tooFar) {
 					return;
 				}
@@ -77,11 +75,11 @@ const RemindMessageModal = ({ initialValue, onConfirm, onClose }: RemindMessageM
 				<ModalClose onClick={onClose} title={t('Close')} />
 			</ModalHeader>
 			<ModalContent>
-				<Box display='flex' flexDirection='column' marginBlockEnd={16}>
+				<Box display='flex' flexDirection='column' gap={8} marginBlockEnd={24}>
 					{reminderPresets.map((preset) => {
 						const at = preset.at(new Date());
 						return (
-							<Button key={preset.id} marginBlockEnd={8} disabled={busy} onClick={() => confirm(at)}>
+							<Button key={preset.id} disabled={busy} onClick={() => confirm(at)}>
 								<Box display='flex' justifyContent='space-between' width='100%'>
 									<span>{t(preset.label)}</span>
 									<Box color='hint'>{formatDateAndTime(at)}</Box>
@@ -111,7 +109,7 @@ const RemindMessageModal = ({ initialValue, onConfirm, onClose }: RemindMessageM
 			<ModalFooter>
 				<ButtonGroup>
 					<Button onClick={onClose}>{t('Cancel')}</Button>
-					<Button type='submit' primary disabled={tooSoon || tooFar} loading={busy}>
+					<Button type='submit' variant='primary' disabled={tooSoon || tooFar} loading={busy}>
 						{t('Set_reminder')}
 					</Button>
 				</ButtonGroup>

@@ -6,7 +6,7 @@ import { useTranscriptionsStore } from './transcriptionsStore';
 import { fetchDecryptedFiles } from '../files/fetchDecryptedFiles';
 
 jest.mock('../getURL', () => ({ getURL: (path: string) => path }));
-jest.mock('../../../app/utils/lib/i18n', () => ({ t: (key: string) => key }));
+jest.mock('../../../lib/i18n', () => ({ t: (key: string) => key }));
 jest.mock('./requestTranscription', () => ({ requestTranscription: jest.fn() }));
 jest.mock('../files/fetchDecryptedFiles', () => {
 	const actual = jest.requireActual('../files/fetchDecryptedFiles');

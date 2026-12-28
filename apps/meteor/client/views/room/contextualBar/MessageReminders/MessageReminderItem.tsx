@@ -1,11 +1,11 @@
 import type { IMessageReminder, Serialized } from '@rocket.chat/core-typings';
 import { Box, Button, ButtonGroup, Icon } from '@rocket.chat/fuselage';
+import { useFormatDateAndTime } from '@rocket.chat/ui-client';
 import { useEndpoint, useSetModal, useSetting, useToastMessageDispatch, useUserSubscription } from '@rocket.chat/ui-contexts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { messageRemindersQueryKey } from './useMessageRemindersQuery';
-import { useFormatDateAndTime } from '../../../../hooks/useFormatDateAndTime';
 import { readReminderMessage } from '../../../../lib/messageReminders/readReminderMessage';
 import { roomCoordinator } from '../../../../lib/rooms/roomCoordinator';
 import { setMessageJumpQueryStringParameter } from '../../../../lib/utils/setMessageJumpQueryStringParameter';
@@ -120,11 +120,12 @@ const MessageReminderItem = ({ record, showRoom = false }: MessageReminderItemPr
 			<Box
 				display='flex'
 				alignItems='center'
+				gap={4}
 				fontScale='c2'
 				color={!completed && record.status === 'failed' ? 'danger' : 'hint'}
 				marginBlockEnd={4}
 			>
-				<Icon name={stateIcon()} size='x16' marginInlineEnd={4} />
+				<Icon name={stateIcon()} size='x16' />
 				{stateLabel()}
 			</Box>
 			{preview.data && !preview.data.gone && (
@@ -137,29 +138,44 @@ const MessageReminderItem = ({ record, showRoom = false }: MessageReminderItemPr
 			</Box>
 			<Box marginBlockStart={8}>
 				<ButtonGroup>
-					<Button small onClick={jump} disabled={!preview.data || preview.data.gone || (showRoom && !subscription)}>
+					<Button size='small' onClick={jump} disabled={!preview.data || preview.data.gone || (showRoom && !subscription)}>
 						{t('Jump_to_message')}
 					</Button>
 					{!completed && (
 						<>
-							<Button small warning onClick={reschedule} disabled={mutation.isPending}>
+							<Button size='small' variant='warning' onClick={reschedule} disabled={mutation.isPending}>
 								{t('Reschedule')}
 							</Button>
-							<Button small success onClick={() => mutation.mutate(() => complete({ _id: record._id }))} disabled={mutation.isPending}>
+							<Button
+								size='small'
+								variant='success'
+								onClick={() => mutation.mutate(() => complete({ _id: record._id }))}
+								disabled={mutation.isPending}
+							>
 								{t('Reminder_mark_done')}
 							</Button>
 						</>
 					)}
 					{completed && (
-						<Button small warning onClick={() => mutation.mutate(() => reopen({ _id: record._id }))} disabled={mutation.isPending}>
+						<Button
+							size='small'
+							variant='warning'
+							onClick={() => mutation.mutate(() => reopen({ _id: record._id }))}
+							disabled={mutation.isPending}
+						>
 							{t('Reminder_reopen')}
 						</Button>
 					)}
-					<Button small onClick={() => mutation.mutate(() => hide({ _id: record._id }))} disabled={mutation.isPending}>
+					<Button size='small' onClick={() => mutation.mutate(() => hide({ _id: record._id }))} disabled={mutation.isPending}>
 						{t('Hide')}
 					</Button>
 					{!completed && record.status === 'pending' && (
-						<Button small danger onClick={() => mutation.mutate(() => cancel({ _id: record._id }))} disabled={mutation.isPending}>
+						<Button
+							size='small'
+							variant='danger'
+							onClick={() => mutation.mutate(() => cancel({ _id: record._id }))}
+							disabled={mutation.isPending}
+						>
 							{t('Cancel')}
 						</Button>
 					)}

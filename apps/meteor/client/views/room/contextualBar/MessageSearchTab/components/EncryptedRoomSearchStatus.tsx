@@ -19,11 +19,11 @@ const EncryptedRoomSearchStatus = ({ room }: EncryptedRoomSearchStatusProps) => 
 	const percentage = index.total ? Math.min(100, Math.round((index.loaded / index.total) * 100)) : 0;
 
 	return (
-		<Callout type={index.status === 'error' ? 'danger' : 'info'} marginBlockStart={12} icon='key'>
+		<Callout type={index.status === 'error' ? 'danger' : 'info'} icon='key'>
 			{index.status === 'idle' && (
 				<>
 					<Box marginBlockEnd={8}>{t('Encrypted_search_hint', { minutes: Math.round(ENCRYPTED_SEARCH_TTL_MS / 60000) })}</Box>
-					<Button small primary onClick={start}>
+					<Button size='small' variant='primary' onClick={start}>
 						{t('Encrypted_search_load_history')}
 					</Button>
 				</>
@@ -34,7 +34,7 @@ const EncryptedRoomSearchStatus = ({ room }: EncryptedRoomSearchStatusProps) => 
 					<Box marginBlockEnd={8}>
 						<ProgressBar percentage={percentage} />
 					</Box>
-					<Button small onClick={() => stopLoadingEncryptedRoomHistory(room._id)}>
+					<Button size='small' onClick={() => stopLoadingEncryptedRoomHistory(room._id)}>
 						{t('Encrypted_search_stop')}
 					</Button>
 				</>
@@ -46,10 +46,10 @@ const EncryptedRoomSearchStatus = ({ room }: EncryptedRoomSearchStatusProps) => 
 						{t('Encrypted_search_expires', { minutes: Math.round(ENCRYPTED_SEARCH_TTL_MS / 60000) })}
 					</Box>
 					<ButtonGroup>
-						<Button small onClick={start}>
+						<Button size='small' onClick={start}>
 							{t('Encrypted_search_reload')}
 						</Button>
-						<Button small onClick={() => reset(room._id)}>
+						<Button size='small' onClick={() => reset(room._id)}>
 							{t('Encrypted_search_forget')}
 						</Button>
 					</ButtonGroup>
@@ -58,7 +58,7 @@ const EncryptedRoomSearchStatus = ({ room }: EncryptedRoomSearchStatusProps) => 
 			{index.status === 'error' && (
 				<>
 					<Box marginBlockEnd={8}>{index.error ?? t('Encrypted_search_failed')}</Box>
-					<Button small onClick={start}>
+					<Button size='small' onClick={start}>
 						{t('Retry')}
 					</Button>
 				</>

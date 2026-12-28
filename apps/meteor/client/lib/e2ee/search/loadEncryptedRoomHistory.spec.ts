@@ -7,7 +7,7 @@ import { e2e } from '../rocketchat.e2e';
 
 jest.mock('../../SDKClient', () => ({ sdk: { rest: { get: jest.fn() } } }));
 jest.mock('../rocketchat.e2e', () => ({ e2e: { getInstanceByRoomId: jest.fn() } }));
-jest.mock('../../../../app/utils/lib/i18n', () => ({ t: (key: string) => key }));
+jest.mock('../../../../lib/i18n', () => ({ t: (key: string) => key }));
 jest.mock('../../utils/mapMessageFromApi', () => ({ mapMessageFromApi: (m: unknown) => m }));
 
 const mockedGet = jest.mocked(sdk.rest.get);

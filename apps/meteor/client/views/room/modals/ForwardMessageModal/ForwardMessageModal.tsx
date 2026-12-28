@@ -189,7 +189,6 @@ const ForwardMessageModal = ({ onClose, onForwarded, permalink, messages, dmReci
 						onClick={() => sendMessageMutation.mutate()}
 						variant='primary'
 					>
-
 						{t('Forward')}
 					</Button>
 				</ButtonGroup>

@@ -10,7 +10,7 @@ jest.mock('../../../../lib/SDKClient', () => ({ sdk: { rest: { post: jest.fn() }
 jest.mock('../../../../lib/e2ee', () => ({ e2e: { getInstanceByRoomId: jest.fn() } }));
 jest.mock('../../../../lib/settings', () => ({ settings: { peek: jest.fn() } }));
 jest.mock('../../../../lib/getURL', () => ({ getURL: (path: string) => path }));
-jest.mock('../../../../../app/utils/lib/i18n', () => ({ t: (key: string) => key }));
+jest.mock('../../../../../lib/i18n', () => ({ t: (key: string) => key }));
 jest.mock('./uploadFileToRoom', () => ({ uploadFileToRoom: jest.fn() }));
 
 const mockedPost = jest.mocked(sdk.rest.post);

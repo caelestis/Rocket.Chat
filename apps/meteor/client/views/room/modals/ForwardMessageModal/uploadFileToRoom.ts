@@ -1,6 +1,6 @@
 import type { IE2EEMessage } from '@rocket.chat/core-typings';
 
-import { t } from '../../../../../app/utils/lib/i18n';
+import { t } from '../../../../../lib/i18n';
 import { sdk } from '../../../../lib/SDKClient';
 
 type UploadedFile = { _id: string; url: string };

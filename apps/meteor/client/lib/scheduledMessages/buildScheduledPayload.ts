@@ -1,6 +1,6 @@
 import type { IRoom, ScheduledMessageFile, ScheduledMessagePayload } from '@rocket.chat/core-typings';
 
-import { t } from '../../../app/utils/lib/i18n';
+import { t } from '../../../lib/i18n';
 import type { ChatAPI } from '../chats/ChatAPI';
 import { isEncryptedUpload, type EncryptedUpload, type Upload } from '../chats/Upload';
 import { getEncryptedContent } from '../chats/flows/processMessageUploads';

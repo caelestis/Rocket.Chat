@@ -1,7 +1,7 @@
 import type { FileProp, IMessage, MessageAttachment, MessageAttachmentDefault } from '@rocket.chat/core-typings';
 
 import { uploadFileToRoom } from './uploadFileToRoom';
-import { t } from '../../../../../app/utils/lib/i18n';
+import { t } from '../../../../../lib/i18n';
 import { getFileExtension } from '../../../../../lib/utils/getFileExtension';
 import { sdk } from '../../../../lib/SDKClient';
 import type { EncryptedUpload } from '../../../../lib/chats/Upload';

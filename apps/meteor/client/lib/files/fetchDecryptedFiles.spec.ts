@@ -3,7 +3,7 @@ import type { IMessage } from '@rocket.chat/core-typings';
 import { fetchDecryptedFiles, getFileAttachments } from './fetchDecryptedFiles';
 
 jest.mock('../getURL', () => ({ getURL: (path: string) => path }));
-jest.mock('../../../app/utils/lib/i18n', () => ({ t: (key: string) => key }));
+jest.mock('../../../lib/i18n', () => ({ t: (key: string) => key }));
 
 // jsdom's Blob has no text(); FileReader is the portable way to read it back.
 const readBlob = (blob: Blob): Promise<string> =>

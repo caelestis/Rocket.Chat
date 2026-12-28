@@ -29,12 +29,12 @@ const ScheduledMessagesTab = () => {
 				<ContextualbarTitle>{t('Scheduled_messages')}</ContextualbarTitle>
 				<ContextualbarClose onClick={closeTab} />
 			</ContextualbarHeader>
-			<ContextualbarContent paddingInline={0}>
+			<ContextualbarContent flush>
 				{isPending && <Throbber />}
 				{isError && (
-					<Callout type='danger' margin={16}>
-						{t('Scheduled_messages_load_failed')}
-					</Callout>
+					<Box padding={16}>
+						<Callout type='danger'>{t('Scheduled_messages_load_failed')}</Callout>
+					</Box>
 				)}
 				{data && data.length === 0 && (
 					<ContextualbarEmptyContent icon='clock' title={t('Scheduled_messages_none')} subtitle={t('Scheduled_messages_none_hint')} />
