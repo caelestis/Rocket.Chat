@@ -7,6 +7,7 @@ import type { UpdateResult, Document } from 'mongodb';
 import { RoomSettingsEnum } from '../../../../definition/IRoomTypeConfig';
 import { settings } from '../../../settings';
 import { isABACManagedRoom } from '../../authorization/isABACManagedRoom';
+import { assertRoomEncryptionStaysEnabled } from '../../e2e/assertRoomEncryptionStaysEnabled';
 import { i18n } from '../../i18n';
 import { notifyOnSubscriptionChangedByRoomId } from '../../notifyListener';
 import { assertCanRemoveRoomAbacAttributes, removeRoomAbacAttributes } from '../removeRoomAbacAttributes';
@@ -48,6 +49,7 @@ export const saveRoomType = async function (
 	}
 
 	assertAbacRoomStaysPrivate(room, roomType);
+	assertRoomEncryptionStaysEnabled(room, { type: roomType });
 
 	if (isPublicRoom({ t: roomType })) {
 		await assertCanRemoveRoomAbacAttributes(room, user);

@@ -37,6 +37,12 @@ export const createE2ESettings = () =>
 			enableQuery: { _id: 'E2E_Enable', value: true },
 		});
 
+		await this.add('E2E_Prevent_Disabling_Encryption', false, {
+			type: 'boolean',
+			public: true,
+			enableQuery: { _id: 'E2E_Enable', value: true },
+		});
+
 		await this.add('E2E_Enable_Encrypt_Files', true, {
 			type: 'boolean',
 			public: true,
