@@ -1,13 +1,12 @@
 import type { IScheduledMessage, Serialized } from '@rocket.chat/core-typings';
 import { Box, Button, ButtonGroup, Icon, TextAreaInput } from '@rocket.chat/fuselage';
-import { GenericModal } from '@rocket.chat/ui-client';
+import { GenericModal, useFormatDateAndTime } from '@rocket.chat/ui-client';
 import { useEndpoint, useSetModal, useToastMessageDispatch } from '@rocket.chat/ui-contexts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { scheduledMessagesQueryKey } from './useScheduledMessagesQuery';
-import { useFormatDateAndTime } from '../../../../hooks/useFormatDateAndTime';
 import { decryptScheduledMessage, reencryptScheduledText } from '../../../../lib/scheduledMessages/decryptScheduledMessage';
 import ScheduleMessageModal from '../../modals/ScheduleMessageModal';
 
@@ -93,8 +92,15 @@ const ScheduledMessageItem = ({ record }: ScheduledMessageItemProps) => {
 			borderColor='extra-light'
 			borderRadius='small'
 		>
-			<Box display='flex' alignItems='center' fontScale='c2' color={record.status === 'failed' ? 'danger' : 'hint'} marginBlockEnd={4}>
-				<Icon name={record.status === 'failed' ? 'warning' : 'clock'} size='x16' marginInlineEnd={4} />
+			<Box
+				display='flex'
+				alignItems='center'
+				gap={4}
+				fontScale='c2'
+				color={record.status === 'failed' ? 'danger' : 'hint'}
+				marginBlockEnd={4}
+			>
+				<Icon name={record.status === 'failed' ? 'warning' : 'clock'} size='x16' />
 				{record.status === 'failed'
 					? t('Scheduled_message_failed', { reason: record.error ?? '' })
 					: t('Scheduled_for', { date: formatDateAndTime(record.scheduledAt) })}
@@ -112,8 +118,8 @@ const ScheduledMessageItem = ({ record }: ScheduledMessageItemProps) => {
 				/>
 			)}
 			{readable.data && readable.data.fileNames.length > 0 && (
-				<Box fontScale='c1' color='hint' marginBlockStart={4}>
-					<Icon name='clip' size='x16' marginInlineEnd={4} />
+				<Box display='flex' alignItems='center' gap={4} fontScale='c1' color='hint' marginBlockStart={4}>
+					<Icon name='clip' size='x16' />
 					{readable.data.fileNames.join(', ')}
 				</Box>
 			)}
@@ -126,29 +132,34 @@ const ScheduledMessageItem = ({ record }: ScheduledMessageItemProps) => {
 				<ButtonGroup>
 					{editing === null ? (
 						<>
-							<Button small primary onClick={() => mutation.mutate(() => sendNow({ _id: record._id }))} disabled={mutation.isPending}>
+							<Button
+								size='small'
+								variant='primary'
+								onClick={() => mutation.mutate(() => sendNow({ _id: record._id }))}
+								disabled={mutation.isPending}
+							>
 								{t('Send_now')}
 							</Button>
-							<Button small onClick={reschedule} disabled={mutation.isPending}>
+							<Button size='small' onClick={reschedule} disabled={mutation.isPending}>
 								{t('Reschedule')}
 							</Button>
 							<Button
-								small
+								size='small'
 								onClick={() => setEditing(readable.data?.text ?? '')}
 								disabled={mutation.isPending || !readable.data?.decrypted}
 							>
 								{t('Edit')}
 							</Button>
-							<Button small danger onClick={confirmCancel} disabled={mutation.isPending}>
+							<Button size='small' variant='danger' onClick={confirmCancel} disabled={mutation.isPending}>
 								{t('Cancel')}
 							</Button>
 						</>
 					) : (
 						<>
-							<Button small primary onClick={saveText} loading={mutation.isPending}>
+							<Button size='small' variant='primary' onClick={saveText} loading={mutation.isPending}>
 								{t('Save')}
 							</Button>
-							<Button small onClick={() => setEditing(null)}>
+							<Button size='small' onClick={() => setEditing(null)}>
 								{t('Cancel')}
 							</Button>
 						</>

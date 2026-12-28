@@ -9,7 +9,7 @@ import type { Upload } from '../Upload';
 jest.mock('../../SDKClient', () => ({ sdk: { rest: { post: jest.fn() } } }));
 jest.mock('../../e2ee/rocketchat.e2e', () => ({ e2e: { getInstanceByRoomId: jest.fn() } }));
 jest.mock('../../toast', () => ({ dispatchToastMessage: jest.fn() }));
-jest.mock('../../../../app/utils/lib/i18n', () => ({ t: (key: string) => key }));
+jest.mock('../../../../lib/i18n', () => ({ t: (key: string) => key }));
 jest.mock('@rocket.chat/ui-client', () => ({
 	imperativeModal: { open: jest.fn(), close: jest.fn() },
 	GenericModal: () => null,

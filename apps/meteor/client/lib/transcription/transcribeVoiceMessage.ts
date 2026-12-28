@@ -3,7 +3,7 @@ import { isFileAudioAttachment } from '@rocket.chat/core-typings';
 
 import { requestTranscription } from './requestTranscription';
 import { useTranscriptionsStore } from './transcriptionsStore';
-import { t } from '../../../app/utils/lib/i18n';
+import { t } from '../../../lib/i18n';
 import { fetchDecryptedFiles, getFileAttachments, type LinkedFileAttachment } from '../files/fetchDecryptedFiles';
 
 export const getVoiceAttachments = (message: IMessage): LinkedFileAttachment[] =>

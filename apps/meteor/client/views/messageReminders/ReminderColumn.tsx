@@ -54,7 +54,7 @@ const ReminderColumn = ({
 				)}
 				{hasNextPage && (
 					<Box display='flex' justifyContent='center' paddingBlock={8}>
-						<Button small onClick={onLoadMore} loading={isFetchingNextPage}>
+						<Button size='small' onClick={onLoadMore} loading={isFetchingNextPage}>
 							{t('Load_more')}
 						</Button>
 					</Box>

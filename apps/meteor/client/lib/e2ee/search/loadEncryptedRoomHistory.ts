@@ -2,7 +2,7 @@ import type { IRoom } from '@rocket.chat/core-typings';
 import { isE2EEMessage } from '@rocket.chat/core-typings';
 
 import { useEncryptedSearchStore } from './encryptedSearchStore';
-import { t } from '../../../../app/utils/lib/i18n';
+import { t } from '../../../../lib/i18n';
 import { sdk } from '../../SDKClient';
 import { mapMessageFromApi } from '../../utils/mapMessageFromApi';
 import { e2e } from '../rocketchat.e2e';

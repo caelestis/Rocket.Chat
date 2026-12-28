@@ -1,4 +1,4 @@
-import { t } from '../../../app/utils/lib/i18n';
+import { t } from '../../../lib/i18n';
 import { sdk } from '../SDKClient';
 
 /** Sends one audio file to the workspace's transcription endpoint and resolves with the text it heard. */

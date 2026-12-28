@@ -29,12 +29,12 @@ const MessageRemindersTab = () => {
 				<ContextualbarTitle>{t('Message_reminders')}</ContextualbarTitle>
 				<ContextualbarClose onClick={closeTab} />
 			</ContextualbarHeader>
-			<ContextualbarContent paddingInline={0}>
+			<ContextualbarContent flush>
 				{isPending && <Throbber />}
 				{isError && (
-					<Callout type='danger' margin={16}>
-						{t('Message_reminders_load_failed')}
-					</Callout>
+					<Box padding={16}>
+						<Callout type='danger'>{t('Message_reminders_load_failed')}</Callout>
+					</Box>
 				)}
 				{data?.items.length === 0 && (
 					<ContextualbarEmptyContent icon='bell' title={t('Message_reminders_none')} subtitle={t('Message_reminders_none_hint')} />
@@ -46,7 +46,7 @@ const MessageRemindersTab = () => {
 						))}
 						{hasNextPage && (
 							<Box display='flex' justifyContent='center' paddingBlock={8}>
-								<Button small onClick={() => void fetchNextPage()} loading={isFetchingNextPage}>
+								<Button size='small' onClick={() => void fetchNextPage()} loading={isFetchingNextPage}>
 									{t('Load_more')}
 								</Button>
 							</Box>

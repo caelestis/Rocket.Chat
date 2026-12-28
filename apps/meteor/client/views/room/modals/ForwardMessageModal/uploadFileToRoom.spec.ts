@@ -2,7 +2,7 @@ import { uploadFileToRoom } from './uploadFileToRoom';
 import { sdk } from '../../../../lib/SDKClient';
 
 jest.mock('../../../../lib/SDKClient', () => ({ sdk: { rest: { upload: jest.fn() } } }));
-jest.mock('../../../../../app/utils/lib/i18n', () => ({ t: (key: string) => key }));
+jest.mock('../../../../../lib/i18n', () => ({ t: (key: string) => key }));
 
 const mockedUpload = jest.mocked(sdk.rest.upload);
 

@@ -8,7 +8,7 @@ import { onClientBeforeSendMessage } from '../onClientBeforeSendMessage';
 jest.mock('../e2ee', () => ({ e2e: { getInstanceByRoomId: jest.fn() } }));
 jest.mock('../onClientBeforeSendMessage', () => ({ onClientBeforeSendMessage: jest.fn() }));
 jest.mock('../getURL', () => ({ getURL: (path: string) => path }));
-jest.mock('../../../app/utils/lib/i18n', () => ({ t: (key: string) => key }));
+jest.mock('../../../lib/i18n', () => ({ t: (key: string) => key }));
 jest.mock('../chats/flows/processMessageUploads', () => ({
 	getEncryptedContent: jest.fn(async (_uploads: unknown, _room: unknown, msg: string) => ({
 		algorithm: 'rc.v2.aes-sha2',

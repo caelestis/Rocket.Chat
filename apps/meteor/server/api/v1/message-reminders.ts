@@ -34,7 +34,7 @@ const deliverySchema = {
 /** The encrypted note may only land in the caller's own DM with the bot. */
 const checkDelivery = async (delivery: MessageReminderDelivery, uid: string): Promise<void> => {
 	const room = await Rooms.findOneById(delivery.rid, { projection: { t: 1, uids: 1 } });
-	if (!room || room.t !== 'd' || !room.uids?.includes(uid) || !room.uids.includes('rocket.cat')) {
+	if (room?.t !== 'd' || !room.uids?.includes(uid) || !room.uids.includes('rocket.cat')) {
 		throw new Meteor.Error('error-invalid-delivery-room', 'Reminders can only be delivered to your direct messages with the bot');
 	}
 };

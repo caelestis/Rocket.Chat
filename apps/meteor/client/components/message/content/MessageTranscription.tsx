@@ -32,11 +32,11 @@ const MessageTranscription = ({ mid }: MessageTranscriptionProps) => {
 			maxWidth='x600'
 		>
 			<Box display='flex' alignItems='center' justifyContent='space-between' marginBlockEnd={4}>
-				<Box display='flex' alignItems='center' fontScale='c2' color='hint'>
-					<Icon name='mic' size='x16' marginInlineEnd={4} />
+				<Box display='flex' alignItems='center' gap={4} fontScale='c2' color='hint'>
+					<Icon name='mic' size='x16' />
 					{t('Transcription')} · {t('Transcription_only_visible_to_you')}
 				</Box>
-				<IconButton icon='cross' tiny title={t('Hide_transcription')} onClick={() => clear(mid)} />
+				<IconButton icon='cross' size='tiny' title={t('Hide_transcription')} onClick={() => clear(mid)} />
 			</Box>
 			{transcription.status === 'pending' && <Skeleton width='80%' />}
 			{transcription.status === 'error' && (

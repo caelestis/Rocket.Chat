@@ -1,7 +1,7 @@
 import type { IMessage, IRoom, ISubscription, IUser } from '@rocket.chat/core-typings';
 import { Subscriptions, Users } from '@rocket.chat/models';
 
-import { shortnameToUnicode } from '../../../../app/emoji-native/lib/shortnameToUnicode';
+import { shortnameToUnicode } from '../../../../lib/emoji-native/shortnameToUnicode';
 import { settings } from '../../../settings';
 import { i18n } from '../../i18n';
 import { notifyDesktopUser } from '../message/desktop';

@@ -3,7 +3,7 @@ import { useStableCallback } from '@rocket.chat/fuselage-hooks';
 import { useRouter, useCurrentRoutePath, useSetting } from '@rocket.chat/ui-contexts';
 import type { HTMLAttributes } from 'react';
 
-export type NavBarItemRemindersPageProps = Omit<HTMLAttributes<HTMLElement>, 'is'>;
+export type NavBarItemRemindersPageProps = Omit<HTMLAttributes<HTMLElement>, 'is' | 'color'>;
 
 const NavBarItemRemindersPage = (props: NavBarItemRemindersPageProps) => {
 	const router = useRouter();

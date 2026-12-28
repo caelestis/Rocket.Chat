@@ -1,9 +1,9 @@
 import type { IMessage } from '@rocket.chat/core-typings';
+import { useFormatDateAndTime } from '@rocket.chat/ui-client';
 import { useEndpoint, useSetModal, useToastMessageDispatch } from '@rocket.chat/ui-contexts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { useFormatDateAndTime } from '../../../../hooks/useFormatDateAndTime';
 import { getPermaLink } from '../../../../lib/getPermaLink';
 import { prepareReminderDelivery } from '../../../../lib/messageReminders/prepareReminderDelivery';
 import { messageRemindersQueryKey } from '../../../../views/room/contextualBar/MessageReminders/useMessageRemindersQuery';

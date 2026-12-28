@@ -66,13 +66,13 @@ const SelectedMessagesActions = () => {
 
 	return (
 		<>
-			<Button icon='arrow-forward' small disabled={messages.length === 0 || busy} onClick={forward}>
+			<Button icon='arrow-forward' size='small' disabled={messages.length === 0 || busy} onClick={forward}>
 				{t('Forward')}
 			</Button>
-			<Button icon='trash' small danger disabled={messages.length === 0 || busy} onClick={remove}>
+			<Button icon='trash' size='small' variant='danger' disabled={messages.length === 0 || busy} onClick={remove}>
 				{t('Delete')}
 			</Button>
-			<Button small onClick={finish}>
+			<Button size='small' onClick={finish}>
 				{t('Done')}
 			</Button>
 		</>

@@ -63,9 +63,7 @@ const JumpToDateModal = ({ rid, onClose }: JumpToDateModalProps) => {
 
 	return (
 		<Modal
-			is='form'
-			onSubmit={(event: React.FormEvent) => {
-				event.preventDefault();
+			onSubmit={() => {
 				if (date) {
 					jump.mutate(date);
 				}
@@ -93,7 +91,7 @@ const JumpToDateModal = ({ rid, onClose }: JumpToDateModalProps) => {
 			<ModalFooter>
 				<ButtonGroup>
 					<Button onClick={onClose}>{t('Cancel')}</Button>
-					<Button type='submit' primary disabled={!date} loading={jump.isPending}>
+					<Button type='submit' variant='primary' disabled={!date} loading={jump.isPending}>
 						{t('Jump')}
 					</Button>
 				</ButtonGroup>

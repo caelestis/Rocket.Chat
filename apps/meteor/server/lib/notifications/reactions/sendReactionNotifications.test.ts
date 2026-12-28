@@ -1,5 +1,6 @@
+import { beforeEach, describe, it } from 'node:test';
+
 import { expect } from 'chai';
-import { beforeEach, describe, it } from 'mocha';
 import proxyquire from 'proxyquire';
 import sinon from 'sinon';
 
@@ -20,7 +21,7 @@ const { sendReactionNotifications } = proxyquire.noCallThru().load('./sendReacti
 	'../message/desktop': { notifyDesktopUser },
 	'../message/mobile': { getPushData },
 	'../queue/NotificationQueue': { Notification: { scheduleItem } },
-	'../../../../app/emoji-native/lib/shortnameToUnicode': { shortnameToUnicode: (text: string) => (text === ':thumbsup:' ? '👍' : text) },
+	'../../../../lib/emoji-native/shortnameToUnicode': { shortnameToUnicode: (text: string) => (text === ':thumbsup:' ? '👍' : text) },
 });
 
 const author = { _id: 'author-id', username: 'author' };
