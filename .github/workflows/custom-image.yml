@@ -1,6 +1,6 @@
 # Builds this fork into a Docker image and publishes it to GitHub Container Registry.
 #
-# Triggered by pushing a tag such as `8.9.0-custom.1`, or manually. The image is
+# Triggered by pushing a tag such as `9.1.2-custom.1`, or manually. The image is
 # `ghcr.io/<owner>/rocket.chat:<tag>`, a drop-in replacement for the official one in
 # rocketchat-compose (`IMAGE=ghcr.io/<owner>/rocket.chat`, `RELEASE=<tag>`).
 # See docs/custom-image.md.
