@@ -12,12 +12,13 @@ import {
 	UserCardRole,
 	UserInfo,
 } from '@rocket.chat/ui-client';
-import { useEndpoint } from '@rocket.chat/ui-contexts';
+import { useEndpoint, useUserId } from '@rocket.chat/ui-contexts';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import UserInfoActions from './UserInfoActions';
+import UserInfoCommonRooms from './UserInfoCommonRooms';
 import { getUserEmailAddress } from '../../../../../lib/getUserEmailAddress';
 import UserInfoPhoneNumberList from '../../../../components/UserInfoPhoneNumberList';
 import { ReactiveUserStatus } from '../../../../components/UserStatus';
@@ -37,6 +38,7 @@ export type UserInfoWithDataProps = {
 
 const UserInfoWithData = ({ uid, username, rid, invitationDate, onClose, onClickBack }: UserInfoWithDataProps) => {
 	const { t } = useTranslation();
+	const ownUserId = useUserId();
 
 	const getUserInfo = useEndpoint('GET', '/v1/users.info');
 	const { isPending, isError, data } = useQuery({
@@ -124,7 +126,9 @@ const UserInfoWithData = ({ uid, username, rid, invitationDate, onClose, onClick
 					{...user}
 					invitationDate={invitationDate}
 					actions={<UserInfoActions user={user} rid={rid} isInvited={Boolean(invitationDate)} backToList={onClickBack} />}
-				/>
+				>
+					{user._id !== ownUserId && <UserInfoCommonRooms uid={user._id} />}
+				</UserInfo>
 			)}
 		</ContextualbarDialog>
 	);

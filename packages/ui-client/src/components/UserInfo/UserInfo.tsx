@@ -45,6 +45,8 @@ export type UserInfoProps = UserInfoDataProps & {
 	roomRoles?: ReactNode[];
 	reason?: string;
 	invitationDate?: string;
+	/** Further sections of the panel, shown after the profile fields. */
+	children?: ReactNode;
 };
 
 const UserInfo = ({
@@ -70,6 +72,7 @@ const UserInfo = ({
 	sipExtension,
 	abacAttributes,
 	invitationDate,
+	children,
 	...props
 }: UserInfoProps) => {
 	const { t } = useTranslation();
@@ -216,6 +219,8 @@ const UserInfo = ({
 						</InfoPanelField>
 					)}
 				</InfoPanelSection>
+
+				{children}
 			</InfoPanel>
 		</ContextualbarScrollableContent>
 	);
