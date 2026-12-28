@@ -31,6 +31,7 @@ import './v1/rooms';
 import './v1/rooms-media-confirm-multiple';
 import './v1/transcription';
 import './v1/chat-find-message-by-date';
+import './v1/users-common-rooms';
 import './v1/scheduled-messages';
 import './v1/message-reminders';
 import './v1/settings';
