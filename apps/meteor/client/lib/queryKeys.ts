@@ -9,7 +9,7 @@ import type {
 	IOutboundProvider,
 	RoomType,
 } from '@rocket.chat/core-typings';
-import type { PaginatedRequest, UsersListStatusParamsGET } from '@rocket.chat/rest-typings';
+import type { OperationParams, PaginatedRequest, UsersListStatusParamsGET } from '@rocket.chat/rest-typings';
 import { videoConferenceInfoQueryKey } from '@rocket.chat/ui-video-conf';
 
 export const roomsQueryKeys = {
@@ -39,6 +39,8 @@ export const roomsQueryKeys = {
 	images: (rid: IRoom['_id'], options?: { startingFromId?: string }) => [...roomsQueryKeys.room(rid), 'images', options] as const,
 	autocomplete: (text: string) => [...roomsQueryKeys.all, 'autocomplete', text] as const,
 	adminList: (...args: [query?: PaginatedRequest]) => [...roomsQueryKeys.all, 'admin-list', ...args] as const,
+	adminUnencryptedList: (...args: [query?: Omit<OperationParams<'GET', '/v1/e2e.unencryptedRooms'>, 'offset' | 'count'>]) =>
+		[...roomsQueryKeys.all, 'admin-unencrypted-list', ...args] as const,
 	discussions: (rid: IRoom['_id'], ...args: [filter: { text?: string }]) => [...roomsQueryKeys.room(rid), 'discussions', ...args] as const,
 	threadMessages: (rid: IRoom['_id'], tmid: IMessage['_id']) => [...roomsQueryKeys.room(rid), 'threads', tmid, 'messages'] as const,
 	threadMainMessage: (rid: IRoom['_id'], tmid: IMessage['_id']) => [...roomsQueryKeys.room(rid), 'threads', tmid, 'main-message'] as const,

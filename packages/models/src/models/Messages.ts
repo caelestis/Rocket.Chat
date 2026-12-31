@@ -820,6 +820,19 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 			.toArray();
 	}
 
+	findLatestOfTypeByRoomIds(
+		rids: IRoom['_id'][],
+		type: MessageTypesValues,
+	): Promise<{ _id: IRoom['_id']; ts: IMessage['ts']; u: IMessage['u'] }[]> {
+		return this.col
+			.aggregate<{ _id: IRoom['_id']; ts: IMessage['ts']; u: IMessage['u'] }>([
+				{ $match: { rid: { $in: rids }, t: type } },
+				{ $sort: { ts: -1 } },
+				{ $group: { _id: '$rid', ts: { $first: '$ts' }, u: { $first: '$u' } } },
+			])
+			.toArray();
+	}
+
 	countVisibleByRoomIdContainingTypes(roomId: string, types: MessageTypesValues[]): Promise<number> {
 		const query: Filter<IMessage> = {
 			_hidden: {

@@ -71,6 +71,7 @@ export const permissions = [
 	{ _id: 'start-discussion', roles: ['admin', 'user', 'federated-external', 'guest', 'app'] },
 	{ _id: 'transcribe-voice-messages', roles: ['admin', 'user'] },
 	{ _id: 'schedule-messages', roles: ['admin', 'user'] },
+	{ _id: 'force-room-e2e-encryption', roles: ['admin'] },
 	{ _id: 'start-discussion-other-user', roles: ['admin', 'user', 'federated-external', 'owner', 'app'] },
 	{ _id: 'unarchive-room', roles: ['admin'] },
 	{ _id: 'view-c-room', roles: ['admin', 'user', 'federated-external', 'bot', 'app'] },

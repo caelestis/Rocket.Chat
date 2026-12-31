@@ -82,6 +82,15 @@ export interface IRoomsModel extends IBaseModel<IRoom> {
 		options?: O,
 	): FindPaginated<FindCursor<DocumentWithProjection<T, O>>>;
 
+	findPaginatedUnencryptedByTypesAndNameContaining<
+		T extends Document = IRoom,
+		O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>,
+	>(
+		types: Array<IRoom['t']>,
+		name?: string,
+		options?: O,
+	): FindPaginated<FindCursor<DocumentWithProjection<T, O>>>;
+
 	findPrivateRoomsAndTeamsPaginated<T extends Document = IRoom, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
 		name: NonNullable<IRoom['name']>,
 		options?: O,

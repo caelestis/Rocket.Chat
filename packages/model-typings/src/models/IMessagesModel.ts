@@ -182,6 +182,10 @@ export interface IMessagesModel extends IBaseModel<IMessage> {
 		showThreadMessages?: boolean,
 	): FindCursor<DocumentWithProjection<T, O>>;
 	findDiscussionRoomIdsContainingTypes(types: MessageTypesValues[]): Promise<IRoom['_id'][]>;
+	findLatestOfTypeByRoomIds(
+		rids: IRoom['_id'][],
+		type: MessageTypesValues,
+	): Promise<{ _id: IRoom['_id']; ts: IMessage['ts']; u: IMessage['u'] }[]>;
 	countVisibleByRoomIdContainingTypes(roomId: string, types: MessageTypesValues[]): Promise<number>;
 	findFilesByRoomIdPinnedTimestampAndUsers<
 		T extends Document = IMessage,

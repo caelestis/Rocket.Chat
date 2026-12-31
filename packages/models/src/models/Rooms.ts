@@ -271,6 +271,24 @@ export class RoomsRaw extends BaseRaw<IRoom> implements IRoomsModel {
 		return this.findPaginated<T, O>(query, options);
 	}
 
+	findPaginatedUnencryptedByTypesAndNameContaining<
+		T extends Document = IRoom,
+		O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>,
+	>(types: Array<IRoom['t']>, name?: string, options?: O): FindPaginated<FindCursor<DocumentWithProjection<T, O>>> {
+		return this.findPaginated<T, O>({ t: { $in: types }, encrypted: { $ne: true }, ...this.nameContainingQuery(name) }, options);
+	}
+
+	/** Direct messages have no name, so they are matched by the people in them. */
+	private nameContainingQuery(name?: string): Filter<IRoom> {
+		if (!name) {
+			return {};
+		}
+
+		const nameRegex = new RegExp(escapeRegExp(name), 'i');
+
+		return { $or: [{ name: nameRegex }, { fname: nameRegex }, { t: 'd', usernames: nameRegex }] };
+	}
+
 	findPrivateRoomsAndTeamsPaginated<T extends Document = IRoom, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
 		name: NonNullable<IRoom['name']>,
 		options?: O,

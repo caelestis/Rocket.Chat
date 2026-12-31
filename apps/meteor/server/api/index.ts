@@ -35,6 +35,7 @@ import './v1/users-common-rooms';
 import './v1/autotranslate-translate-text';
 import './v1/scheduled-messages';
 import './v1/message-reminders';
+import './v1/e2e-rooms-encryption';
 import './v1/settings';
 import './v1/setupWizard';
 import './v1/stats';

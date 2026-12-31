@@ -808,6 +808,25 @@ export class SubscriptionsRaw extends BaseRaw<ISubscription> implements ISubscri
 		]);
 	}
 
+	countActiveUsersWithPublicE2EKeyByRoomIds(rids: IRoom['_id'][]): Promise<{ _id: IRoom['_id']; count: number }[]> {
+		return this.col
+			.aggregate<{ _id: IRoom['_id']; count: number }>([
+				{ $match: { rid: { $in: rids } } },
+				{
+					$lookup: {
+						from: 'users',
+						localField: 'u._id',
+						foreignField: '_id',
+						pipeline: [{ $match: { 'active': true, 'e2e.public_key': { $exists: true } } }, { $project: { _id: 1 } }],
+						as: 'keyHolder',
+					},
+				},
+				{ $match: { keyHolder: { $ne: [] } } },
+				{ $group: { _id: '$rid', count: { $sum: 1 } } },
+			])
+			.toArray();
+	}
+
 	updateAudioNotificationValueById(_id: string, audioNotificationValue: string): Promise<UpdateResult> {
 		const query = {
 			_id,
