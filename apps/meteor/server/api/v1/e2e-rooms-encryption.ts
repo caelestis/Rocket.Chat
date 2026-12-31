@@ -9,6 +9,10 @@ import {
 import { ADMINISTERED_ROOM_TYPES } from '../../lib/e2e/administeredRoomTypes';
 import { enableRoomsEncryption } from '../../lib/e2e/enableRoomsEncryption';
 import type { EnableRoomsEncryptionResult } from '../../lib/e2e/enableRoomsEncryption';
+import { listRoomsHistoryEncryption } from '../../lib/e2e/history/listRoomsHistoryEncryption';
+import type { EncryptedRoom, EncryptedRoomSortField } from '../../lib/e2e/history/listRoomsHistoryEncryption';
+import { startRoomsHistoryEncryption } from '../../lib/e2e/history/startRoomsHistoryEncryption';
+import type { StartRoomsHistoryEncryptionResult } from '../../lib/e2e/history/startRoomsHistoryEncryption';
 import { listUnencryptedRooms } from '../../lib/e2e/listUnencryptedRooms';
 import type { UnencryptedRoom, UnencryptedRoomSortField, UnencryptedRoomType } from '../../lib/e2e/listUnencryptedRooms';
 import type { ExtractRoutesFromAPI } from '../ApiClass';
@@ -29,6 +33,14 @@ type UnencryptedRoomsQuery = {
 	filter?: string;
 	types?: UnencryptedRoomType[];
 	sortBy?: UnencryptedRoomSortField;
+	sortDirection?: 'asc' | 'desc';
+	offset?: number;
+	count?: number;
+};
+
+type EncryptedRoomsQuery = {
+	filter?: string;
+	sortBy?: EncryptedRoomSortField;
 	sortDirection?: 'asc' | 'desc';
 	offset?: number;
 	count?: number;
@@ -68,9 +80,9 @@ const pageOf = (items: 'rooms') =>
 	}) as const;
 
 /**
- * The administration view of the rooms whose messages are not end-to-end encrypted, and the means
- * to encrypt them without being a member. They need their own permission because they reach every
- * room of the workspace, including direct messages between other people.
+ * The administration view of the rooms whose messages are not end-to-end encrypted, or were not
+ * always, and the means to encrypt them without being a member. They need their own permission
+ * because they reach every room of the workspace, including direct messages between other people.
  */
 const e2eRoomsEncryptionEndpoints = API.v1
 	.get(
@@ -124,6 +136,58 @@ const e2eRoomsEncryptionEndpoints = API.v1
 		},
 		async function action() {
 			return API.v1.success(await enableRoomsEncryption(this.bodyParams.rids, this.user));
+		},
+	)
+	.get(
+		'e2e.encryptedRooms',
+		{
+			authRequired: true,
+			permissionsRequired: ['force-room-e2e-encryption'],
+			query: ajvQuery.compile<EncryptedRoomsQuery>({
+				type: 'object',
+				properties: {
+					filter: { type: 'string', nullable: true },
+					sortBy: { type: 'string', enum: ['name', 'lm'], nullable: true },
+					sortDirection: { type: 'string', enum: ['asc', 'desc'], nullable: true },
+					offset: { type: 'number', nullable: true },
+					count: { type: 'number', nullable: true },
+				},
+				additionalProperties: false,
+			}),
+			response: {
+				200: ajv.compile<{ rooms: EncryptedRoom[]; count: number; offset: number; total: number }>(pageOf('rooms')),
+				...errorResponses,
+			},
+		},
+		async function action() {
+			const { filter, sortBy = 'lm', sortDirection = 'desc' } = this.queryParams;
+			const { offset, count } = await getPaginationItems(this.queryParams);
+
+			return API.v1.success(await listRoomsHistoryEncryption({ filter, sortBy, sortDirection, offset, count }));
+		},
+	)
+	.post(
+		'e2e.encryptRoomsHistory',
+		{
+			authRequired: true,
+			permissionsRequired: ['force-room-e2e-encryption'],
+			body: roomIdsBody,
+			response: {
+				200: ajv.compile<StartRoomsHistoryEncryptionResult>({
+					type: 'object',
+					properties: {
+						started: { type: 'array', items: { type: 'string' } },
+						skipped: skippedRooms,
+						success: { type: 'boolean', enum: [true] },
+					},
+					required: ['started', 'skipped', 'success'],
+					additionalProperties: false,
+				}),
+				...errorResponses,
+			},
+		},
+		async function action() {
+			return API.v1.success(await startRoomsHistoryEncryption(this.bodyParams.rids, this.user));
 		},
 	);
 

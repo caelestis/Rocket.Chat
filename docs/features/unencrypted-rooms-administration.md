@@ -20,7 +20,8 @@ whose `encrypted` flag is not set, with:
 room owner would: the room gets its `room_e2e_enabled` system message in the name of
 the administrator, and the members' clients create and exchange the room key as usual.
 Nobody needs to be online at that moment; the first member who opens the room creates
-the key. Messages already in the room stay as they are.
+the key. Messages already in the room stay as they are — see
+[history-encryption.md](history-encryption.md) for encrypting those.
 
 A room is listed but cannot be encrypted when:
 

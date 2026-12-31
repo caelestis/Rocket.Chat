@@ -85,4 +85,19 @@ export class UploadsRaw extends BaseUploadModelRaw implements IUploadsModel {
 	): FindCursor<DocumentWithProjection<T, O>> {
 		return this.find<T, O>({ originalFileId }, options);
 	}
+
+	findReplacingAFileByRoomId<T extends Document = IUpload, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
+		rid: IRoom['_id'],
+		options?: O,
+	): FindCursor<DocumentWithProjection<T, O>> {
+		return this.find<T, O>({ rid, replacesFileIds: { $exists: true } }, options);
+	}
+
+	unsetReplacesFileIdsById(_id: IUpload['_id']): Promise<UpdateResult> {
+		return this.updateOne({ _id }, { $unset: { replacesFileIds: 1 } });
+	}
+
+	setUploadedAtById(_id: IUpload['_id'], uploadedAt: Date): Promise<UpdateResult> {
+		return this.updateOne({ _id }, { $set: { uploadedAt } });
+	}
 }

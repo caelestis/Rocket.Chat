@@ -35,6 +35,7 @@ import type {
 	IMessagesModel,
 	INotificationQueueModel,
 	IScheduledMessagesModel,
+	IE2EHistoryEncryptionsModel,
 	IMessageRemindersModel,
 	INpsModel,
 	INpsVoteModel,
@@ -133,6 +134,7 @@ export const MediaCalls = proxify<IMediaCallsModel>('IMediaCallsModel');
 export const MediaCallNegotiations = proxify<IMediaCallNegotiationsModel>('IMediaCallNegotiationsModel');
 export const NotificationQueue = proxify<INotificationQueueModel>('INotificationQueueModel');
 export const ScheduledMessages = proxify<IScheduledMessagesModel>('IScheduledMessagesModel');
+export const E2EHistoryEncryptions = proxify<IE2EHistoryEncryptionsModel>('IE2EHistoryEncryptionsModel');
 export const MessageReminders = proxify<IMessageRemindersModel>('IMessageRemindersModel');
 export const Nps = proxify<INpsModel>('INpsModel');
 export const NpsVote = proxify<INpsVoteModel>('INpsVoteModel');

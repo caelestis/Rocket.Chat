@@ -1,8 +1,12 @@
+import { isE2EHistoryKeyId } from '@rocket.chat/core-typings';
 import type { ISubscription, IUser, IRoom } from '@rocket.chat/core-typings';
 import { Rooms, Subscriptions, Users } from '@rocket.chat/models';
 import type { AnyBulkWriteOperation } from 'mongodb';
 
 import { notifyOnRoomChanged, notifyOnSubscriptionChanged } from '../../notifyListener';
+
+/** How many past room keys a member keeps. The keys of a server-encrypted history are kept on top of them, always. */
+const KEPT_OLD_ROOM_KEYS = 10;
 
 export async function resetRoomKey(roomId: string, userId: string, newRoomKey: string, newRoomKeyId: string) {
 	const user = await Users.findOneById<Pick<IUser, 'e2e'>>(userId, { projection: { e2e: 1 } });
@@ -116,8 +120,11 @@ export function replicateMongoSlice(keyId: string, sub: ISubscription) {
 		return [{ e2eKeyId: keyId, ts: new Date(), E2EKey: sub.E2EKey }];
 	}
 
-	const sortedKeys = sub.oldRoomKeys.toSorted((a, b) => b.ts.getTime() - a.ts.getTime());
+	const historyKeys = sub.oldRoomKeys.filter(({ e2eKeyId }) => isE2EHistoryKeyId(e2eKeyId));
+	const sortedKeys = sub.oldRoomKeys
+		.filter(({ e2eKeyId }) => !isE2EHistoryKeyId(e2eKeyId))
+		.toSorted((a, b) => b.ts.getTime() - a.ts.getTime());
 	sortedKeys.unshift({ e2eKeyId: keyId, ts: new Date(), E2EKey: sub.E2EKey });
 
-	return sortedKeys.slice(0, 10);
+	return [...sortedKeys.slice(0, KEPT_OLD_ROOM_KEYS), ...historyKeys];
 }

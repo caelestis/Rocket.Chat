@@ -10,9 +10,10 @@ export type UnencryptedRoomRowProps = {
 	selected: boolean;
 	onToggleSelection: (rid: UnencryptedRoom['_id']) => void;
 	onEnableEncryption: (rids: UnencryptedRoom['_id'][]) => void;
+	onEncryptHistory: (rids: UnencryptedRoom['_id'][]) => void;
 };
 
-const UnencryptedRoomRow = ({ room, selected, onToggleSelection, onEnableEncryption }: UnencryptedRoomRowProps) => {
+const UnencryptedRoomRow = ({ room, selected, onToggleSelection, onEnableEncryption, onEncryptHistory }: UnencryptedRoomRowProps) => {
 	const { t } = useTranslation();
 	const formatDateAndTime = useFormatDateAndTime();
 
@@ -30,6 +31,7 @@ const UnencryptedRoomRow = ({ room, selected, onToggleSelection, onEnableEncrypt
 						detached
 						title={t('More_actions')}
 						placement='bottom-end'
+						maxWidth='x320'
 						items={[
 							{
 								id: 'enable-encryption',
@@ -37,6 +39,13 @@ const UnencryptedRoomRow = ({ room, selected, onToggleSelection, onEnableEncrypt
 								content: t('Enable_encryption'),
 								textValue: t('Enable_encryption'),
 								onClick: () => onEnableEncryption([_id]),
+							},
+							{
+								id: 'enable-encryption-and-encrypt-history',
+								icon: 'history',
+								content: t('Enable_encryption_and_encrypt_history'),
+								textValue: t('Enable_encryption_and_encrypt_history'),
+								onClick: () => onEncryptHistory([_id]),
 							},
 						]}
 					/>

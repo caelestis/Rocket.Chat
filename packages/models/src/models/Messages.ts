@@ -820,6 +820,82 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 			.toArray();
 	}
 
+	/**
+	 * What a room still stores in the clear and an encrypted message can hold: messages people
+	 * sent, and the copies of pinned text. Interactive messages are left out, their blocks cannot be encrypted.
+	 */
+	private plaintextHistoryQuery(rid: IRoom['_id']): Filter<IMessage> {
+		return {
+			rid,
+			$or: [
+				{
+					't': { $exists: false },
+					'blocks.0': { $exists: false },
+					'$or': [{ msg: { $type: 'string', $ne: '' } }, { 'attachments.0': { $exists: true } }, { 'files.0': { $exists: true } }],
+				},
+				{ 't': 'message_pinned', 'attachments.0': { $exists: true } },
+			],
+		};
+	}
+
+	countPlaintextHistoryByRoomId(rid: IRoom['_id']): Promise<number> {
+		return this.countDocuments(this.plaintextHistoryQuery(rid));
+	}
+
+	async hasPlaintextHistoryByRoomId(rid: IRoom['_id']): Promise<boolean> {
+		return (await this.findOne(this.plaintextHistoryQuery(rid), { projection: { _id: 1 } })) !== null;
+	}
+
+	findPlaintextHistoryByRoomId<T extends Document = IMessage, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
+		rid: IRoom['_id'],
+		from?: { ts: IMessage['ts']; excludedIds: IMessage['_id'][] },
+		options?: O,
+	): FindCursor<DocumentWithProjection<T, O>> {
+		const query: Filter<IMessage> = {
+			...this.plaintextHistoryQuery(rid),
+			...(from && { ts: { $gte: from.ts }, _id: { $nin: from.excludedIds } }),
+		};
+
+		return this.find<T, O>(query, options);
+	}
+
+	setEncryptedHistoryContentById(
+		_id: IMessage['_id'],
+		readAt: IMessage['_updatedAt'],
+		{
+			content,
+			attachments,
+			files,
+		}: { content: NonNullable<IMessage['content']>; attachments?: MessageAttachment[]; files?: NonNullable<IMessage['files']> },
+	): Promise<UpdateResult> {
+		return this.updateOne(
+			{ _id, _updatedAt: readAt, t: { $exists: false } },
+			{
+				$set: {
+					t: 'e2e',
+					e2e: 'pending',
+					msg: '',
+					urls: [],
+					content,
+					...(attachments && { attachments }),
+					...(files && { file: files[0], files }),
+				},
+				$unset: {
+					md: 1,
+					html: 1,
+					tokens: 1,
+					translations: 1,
+					translationProvider: 1,
+					...(!attachments && { attachments: 1 }),
+				},
+			},
+		);
+	}
+
+	setEncryptedPinNoticeById(_id: IMessage['_id'], readAt: IMessage['_updatedAt'], attachments: MessageAttachment[]): Promise<UpdateResult> {
+		return this.updateOne({ _id, _updatedAt: readAt, t: 'message_pinned' }, { $set: { t: 'message_pinned_e2e', attachments } });
+	}
+
 	findLatestOfTypeByRoomIds(
 		rids: IRoom['_id'][],
 		type: MessageTypesValues,
@@ -1562,6 +1638,13 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 		return this.findOne({
 			$or: [{ 'file._id': fileID }, { 'files._id': fileID }],
 		});
+	}
+
+	unsetFilesOfRemovedByFileIds(fileIds: string[]): Promise<Document | UpdateResult> {
+		return this.updateMany(
+			{ t: 'rm', $or: [{ 'file._id': { $in: fileIds } }, { 'files._id': { $in: fileIds } }] },
+			{ $unset: { file: 1, files: 1 } },
+		);
 	}
 
 	getMessageByFileIdAndUsername(fileID: string, userId: string): Promise<IMessage | null> {

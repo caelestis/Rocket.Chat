@@ -50,6 +50,12 @@ export interface IUpload extends IRocketChatRecord {
 		path: string;
 	};
 	content?: EncryptedContent;
+	/** Set on the files of a message that was deleted while the workspace keeps deleted messages: such a file is not listed in its room. */
+	_hidden?: boolean;
+	/** The image a thumbnail was made from. */
+	originalFileId?: string;
+	/** On an encrypted copy the server made: the file stored in the clear it replaces, and that file's thumbnails, until they are removed. */
+	replacesFileIds?: string[];
 	encryption?: {
 		iv: string;
 		key: JsonWebKey;

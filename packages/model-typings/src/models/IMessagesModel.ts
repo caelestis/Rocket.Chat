@@ -182,6 +182,23 @@ export interface IMessagesModel extends IBaseModel<IMessage> {
 		showThreadMessages?: boolean,
 	): FindCursor<DocumentWithProjection<T, O>>;
 	findDiscussionRoomIdsContainingTypes(types: MessageTypesValues[]): Promise<IRoom['_id'][]>;
+	countPlaintextHistoryByRoomId(rid: IRoom['_id']): Promise<number>;
+	hasPlaintextHistoryByRoomId(rid: IRoom['_id']): Promise<boolean>;
+	/**
+	 * `from` resumes a reading sorted by `ts`: it starts at that time and leaves out the messages
+	 * of that very time the caller already has.
+	 */
+	findPlaintextHistoryByRoomId<T extends Document = IMessage, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
+		rid: IRoom['_id'],
+		from?: { ts: IMessage['ts']; excludedIds: IMessage['_id'][] },
+		options?: O,
+	): FindCursor<DocumentWithProjection<T, O>>;
+	setEncryptedHistoryContentById(
+		_id: IMessage['_id'],
+		readAt: IMessage['_updatedAt'],
+		encrypted: { content: NonNullable<IMessage['content']>; attachments?: MessageAttachment[]; files?: NonNullable<IMessage['files']> },
+	): Promise<UpdateResult>;
+	setEncryptedPinNoticeById(_id: IMessage['_id'], readAt: IMessage['_updatedAt'], attachments: MessageAttachment[]): Promise<UpdateResult>;
 	findLatestOfTypeByRoomIds(
 		rids: IRoom['_id'][],
 		type: MessageTypesValues,
@@ -347,6 +364,8 @@ export interface IMessagesModel extends IBaseModel<IMessage> {
 	removeByUserId(userId: string): Promise<DeleteResult>;
 	getThreadFollowsByThreadId(tmid: string): Promise<string[] | undefined>;
 	setVisibleMessagesAsRead(rid: string, until: Date): Promise<UpdateResult | Document>;
+	/** What is left of a deleted message keeps naming its files. This makes it forget them once the given ones are involved. */
+	unsetFilesOfRemovedByFileIds(fileIds: string[]): Promise<Document | UpdateResult>;
 	getMessageByFileIdAndUsername(fileID: string, userId: string): Promise<IMessage | null>;
 	getMessageByFileId(fileID: string): Promise<IMessage | null>;
 	setThreadMessagesAsRead(rid: string, tmid: string, until: Date): Promise<UpdateResult | Document>;

@@ -48,6 +48,7 @@ import {
 	ModerationReportsRaw,
 	NotificationQueueRaw,
 	ScheduledMessagesRaw,
+	E2EHistoryEncryptionsRaw,
 	MessageRemindersRaw,
 	NpsRaw,
 	NpsVoteRaw,
@@ -142,6 +143,7 @@ registerModel('IMigrationsModel', new MigrationsRaw(db));
 registerModel('IModerationReportsModel', new ModerationReportsRaw(db));
 registerModel('INotificationQueueModel', new NotificationQueueRaw(db));
 registerModel('IScheduledMessagesModel', new ScheduledMessagesRaw(db));
+registerModel('IE2EHistoryEncryptionsModel', new E2EHistoryEncryptionsRaw(db));
 registerModel('IMessageRemindersModel', new MessageRemindersRaw(db));
 registerModel('INpsModel', new NpsRaw(db));
 registerModel('INpsVoteModel', new NpsVoteRaw(db));

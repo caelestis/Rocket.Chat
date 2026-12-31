@@ -41,6 +41,8 @@ export const roomsQueryKeys = {
 	adminList: (...args: [query?: PaginatedRequest]) => [...roomsQueryKeys.all, 'admin-list', ...args] as const,
 	adminUnencryptedList: (...args: [query?: Omit<OperationParams<'GET', '/v1/e2e.unencryptedRooms'>, 'offset' | 'count'>]) =>
 		[...roomsQueryKeys.all, 'admin-unencrypted-list', ...args] as const,
+	adminEncryptedList: (...args: [query?: Omit<OperationParams<'GET', '/v1/e2e.encryptedRooms'>, 'offset' | 'count'>]) =>
+		[...roomsQueryKeys.all, 'admin-encrypted-list', ...args] as const,
 	discussions: (rid: IRoom['_id'], ...args: [filter: { text?: string }]) => [...roomsQueryKeys.room(rid), 'discussions', ...args] as const,
 	threadMessages: (rid: IRoom['_id'], tmid: IMessage['_id']) => [...roomsQueryKeys.room(rid), 'threads', tmid, 'messages'] as const,
 	threadMainMessage: (rid: IRoom['_id'], tmid: IMessage['_id']) => [...roomsQueryKeys.room(rid), 'threads', tmid, 'main-message'] as const,

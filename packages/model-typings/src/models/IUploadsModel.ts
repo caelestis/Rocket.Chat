@@ -26,4 +26,13 @@ export interface IUploadsModel extends IBaseUploadsModel<IUpload> {
 		originalFileId: string,
 		options?: O,
 	): FindCursor<DocumentWithProjection<T, O>>;
+
+	findReplacingAFileByRoomId<T extends Document = IUpload, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
+		rid: IRoom['_id'],
+		options?: O,
+	): FindCursor<DocumentWithProjection<T, O>>;
+
+	unsetReplacesFileIdsById(_id: IUpload['_id']): Promise<UpdateResult>;
+
+	setUploadedAtById(_id: IUpload['_id'], uploadedAt: Date): Promise<UpdateResult>;
 }

@@ -51,7 +51,7 @@ const UnencryptedRoomsTab = () => {
 	});
 
 	const selection = usePageSelection([queryKey, current, itemsPerPage]);
-	const { enableEncryption } = useRoomsEncryptionActions({ onSettled: selection.clear });
+	const { enableEncryption, encryptHistory } = useRoomsEncryptionActions({ onSettled: selection.clear });
 
 	const selectableIds = useMemo(() => data?.rooms.filter(canBeEncrypted).map(({ _id }) => _id) ?? [], [data]);
 	const selectedIds = useMemo(
@@ -63,6 +63,10 @@ const UnencryptedRoomsTab = () => {
 
 	const handleEnableSelected = useStableCallback(() => enableEncryption([...selectedIds]));
 
+	const handleEncryptHistory = useStableCallback((rids: string[]) => encryptHistory(rids, { enablesEncryption: true }));
+
+	const handleEncryptHistoryOfSelected = useStableCallback(() => handleEncryptHistory([...selectedIds]));
+
 	return (
 		<>
 			<UnencryptedRoomsFilters
@@ -72,6 +76,7 @@ const UnencryptedRoomsTab = () => {
 				onTypesChange={setTypes}
 				selectedCount={selectedIds.size}
 				onEnableEncryption={handleEnableSelected}
+				onEncryptHistory={handleEncryptHistoryOfSelected}
 			/>
 			{isSuccess && data.rooms.length === 0 && <GenericNoResults />}
 			{(isLoading || (isSuccess && data.rooms.length > 0)) && (
@@ -84,6 +89,7 @@ const UnencryptedRoomsTab = () => {
 					onToggleRoom={selection.toggle}
 					onToggleAllRooms={handleToggleAllRooms}
 					onEnableEncryption={enableEncryption}
+					onEncryptHistory={handleEncryptHistory}
 				/>
 			)}
 			{isSuccess && data.rooms.length > 0 && (

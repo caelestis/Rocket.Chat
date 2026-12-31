@@ -41,9 +41,14 @@ const rooms = [finance, directMessage, publicChannel, keylessGroup];
 const translations = {
 	Cancel: 'Cancel',
 	Enable_encryption: 'Enable encryption',
+	Enable_encryption_and_encrypt_history: 'Enable and encrypt history',
+	Enable_encryption_and_encrypt_history_in_selected_rooms: 'Enable and encrypt history ({{selected}})',
 	Enable_encryption_in_selected_rooms: 'Enable encryption ({{selected}})',
 	Enable_encryption_warning_cannot_be_turned_off: 'Nobody will be able to turn encryption off again.',
 	Enable_encryption_warning_integrations: 'Bots that post as users will no longer be able to post.',
+	Encrypt_history_warning_cannot_be_undone: 'This cannot be undone.',
+	Encryption_skipped_history_already_running: 'Skipped rooms whose history is already being encrypted: {{skippedCount}}',
+	History_encryption_started_in_rooms: 'History encryption started: {{startedCount}}',
 	Encryption_blocker_no_member_with_key: 'No member has encryption keys yet',
 	Encryption_blocker_public_room: 'Public channel: make it private first',
 	Encryption_enabled_in_rooms: 'Encryption enabled: {{enabledCount}}',
@@ -61,9 +66,18 @@ type EnableRoomsEncryption = (params: { rids: string[] }) => {
 	skipped: { rid: string; reason: 'public-room' | 'no-member-with-key' | 'federated' | 'room-not-found' | 'already-encrypted' }[];
 };
 
-const setup = (enableRoomsEncryption: EnableRoomsEncryption = ({ rids }) => ({ enabled: rids, skipped: [] })) => {
+type EncryptRoomsHistory = (params: { rids: string[] }) => {
+	started: string[];
+	skipped: { rid: string; reason: 'public-room' | 'no-member-with-key' | 'federated' | 'room-not-found' | 'already-running' }[];
+};
+
+const setup = (
+	enableRoomsEncryption: EnableRoomsEncryption = ({ rids }) => ({ enabled: rids, skipped: [] }),
+	encryptRoomsHistory: EncryptRoomsHistory = ({ rids }) => ({ started: rids, skipped: [] }),
+) => {
 	const listRooms = jest.fn(() => ({ rooms, count: rooms.length, offset: 0, total: rooms.length }));
 	const enable = jest.fn(enableRoomsEncryption);
+	const encryptHistory = jest.fn(encryptRoomsHistory);
 	const dispatchToastMessage = jest.fn();
 
 	render(<UnencryptedRoomsTab />, {
@@ -71,11 +85,12 @@ const setup = (enableRoomsEncryption: EnableRoomsEncryption = ({ rids }) => ({ e
 			.withTranslations('en', 'core', translations)
 			.withEndpoint('GET', '/v1/e2e.unencryptedRooms', listRooms)
 			.withEndpoint('POST', '/v1/e2e.enableRoomsEncryption', enable)
+			.withEndpoint('POST', '/v1/e2e.encryptRoomsHistory', encryptHistory)
 			.withToastMessageDispatch(dispatchToastMessage)
 			.build(),
 	});
 
-	return { listRooms, enable, dispatchToastMessage };
+	return { listRooms, enable, encryptHistory, dispatchToastMessage };
 };
 
 const rowOf = (roomName: string) => screen.getByRole('row', { name: (rowName) => rowName.includes(`Select ${roomName}`) });
@@ -87,9 +102,9 @@ const chooseRowAction = async (roomName: string, action: string) => {
 	await userEvent.click(await screen.findByRole('menuitem', { name: action }));
 };
 
-const confirmInDialog = async () => {
+const confirmInDialog = async (confirmText = 'Enable encryption') => {
 	const dialog = await screen.findByRole('dialog');
-	await userEvent.click(within(dialog).getByRole('button', { name: 'Enable encryption' }));
+	await userEvent.click(within(dialog).getByRole('button', { name: confirmText }));
 };
 
 describe('UnencryptedRoomsTab', () => {
@@ -205,6 +220,60 @@ describe('UnencryptedRoomsTab', () => {
 			}),
 		);
 		expect(dispatchToastMessage).toHaveBeenCalledWith({ type: 'info', message: 'Already encrypted: 1' });
+		expect(dispatchToastMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }));
+	});
+
+	it('turns encryption on and has the server encrypt the history of the selected rooms once the administrator confirms', async () => {
+		const { enable, encryptHistory, listRooms, dispatchToastMessage } = setup();
+
+		await userEvent.click(await screen.findByRole('checkbox', { name: 'Select all rooms on this page' }));
+		await userEvent.click(screen.getByRole('button', { name: 'Enable and encrypt history (2)' }));
+
+		// Both what encrypting the history does and what turning encryption on brings
+		const dialog = within(await screen.findByRole('dialog'));
+		expect(dialog.getByText('This cannot be undone.')).toBeInTheDocument();
+		expect(dialog.getByText('Nobody will be able to turn encryption off again.')).toBeInTheDocument();
+		expect(dialog.getByText('Bots that post as users will no longer be able to post.')).toBeInTheDocument();
+		expect(encryptHistory).not.toHaveBeenCalled();
+
+		await confirmInDialog('Enable and encrypt history');
+
+		await waitFor(() => expect(encryptHistory).toHaveBeenCalledWith({ rids: ['finance', 'alice-bob'] }));
+		await waitFor(() => expect(dispatchToastMessage).toHaveBeenCalledWith({ type: 'success', message: 'History encryption started: 2' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+		// One request does both, the list is asked again and nothing stays ticked
+		expect(enable).not.toHaveBeenCalled();
+		await waitFor(() => expect(listRooms).toHaveBeenCalledTimes(2));
+		expect(await screen.findByRole('button', { name: 'Enable and encrypt history (0)' })).toBeDisabled();
+	});
+
+	it('turns encryption on and encrypts the history of a single room from its row', async () => {
+		const { enable, encryptHistory } = setup();
+
+		await chooseRowAction('Finance', 'Enable and encrypt history');
+		await confirmInDialog('Enable and encrypt history');
+
+		await waitFor(() => expect(encryptHistory).toHaveBeenCalledWith({ rids: ['finance'] }));
+		expect(enable).not.toHaveBeenCalled();
+	});
+
+	it('reports the rooms whose history the server was already encrypting', async () => {
+		const { dispatchToastMessage } = setup(undefined, ({ rids }) => ({
+			started: [],
+			skipped: rids.map((rid) => ({ rid, reason: 'already-running' as const })),
+		}));
+
+		await userEvent.click(await screen.findByRole('checkbox', { name: 'Select all rooms on this page' }));
+		await userEvent.click(screen.getByRole('button', { name: 'Enable and encrypt history (2)' }));
+		await confirmInDialog('Enable and encrypt history');
+
+		await waitFor(() =>
+			expect(dispatchToastMessage).toHaveBeenCalledWith({
+				type: 'info',
+				message: 'Skipped rooms whose history is already being encrypted: 2',
+			}),
+		);
 		expect(dispatchToastMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }));
 	});
 

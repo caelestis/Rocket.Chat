@@ -26,6 +26,7 @@ export type UnencryptedRoomsTableProps = {
 	onToggleRoom: (rid: UnencryptedRoom['_id']) => void;
 	onToggleAllRooms: () => void;
 	onEnableEncryption: (rids: UnencryptedRoom['_id'][]) => void;
+	onEncryptHistory: (rids: UnencryptedRoom['_id'][]) => void;
 };
 
 const UnencryptedRoomsTable = ({
@@ -37,6 +38,7 @@ const UnencryptedRoomsTable = ({
 	onToggleRoom,
 	onToggleAllRooms,
 	onEnableEncryption,
+	onEncryptHistory,
 }: UnencryptedRoomsTableProps) => {
 	const { t } = useTranslation();
 
@@ -83,6 +85,7 @@ const UnencryptedRoomsTable = ({
 							selected={selectedIds.has(room._id)}
 							onToggleSelection={onToggleRoom}
 							onEnableEncryption={onEnableEncryption}
+							onEncryptHistory={onEncryptHistory}
 						/>
 					))
 				) : (

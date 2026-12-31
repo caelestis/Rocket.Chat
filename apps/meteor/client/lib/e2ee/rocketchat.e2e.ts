@@ -150,6 +150,8 @@ class E2E extends Emitter {
 			return;
 		}
 
+		await e2eRoom.refreshOldRoomKeys(sub.oldRoomKeys);
+
 		if (sub.lastMessage?.e2e !== 'done') {
 			await e2eRoom.decryptSubscription();
 		}
@@ -662,6 +664,10 @@ class E2E extends Emitter {
 
 		if (!e2eRoom) {
 			span.warn('No e2eRoom found');
+			return message;
+		}
+
+		if (e2eRoom.awaitsHistoryKey(message._id, pinnedMessage.content)) {
 			return message;
 		}
 

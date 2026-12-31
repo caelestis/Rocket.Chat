@@ -40,6 +40,7 @@ export * from './models/LoginServiceConfiguration';
 export * from './models/Messages';
 export * from './models/NotificationQueue';
 export * from './models/ScheduledMessages';
+export * from './models/E2EHistoryEncryptions';
 export * from './models/MessageReminders';
 export * from './models/Nps';
 export * from './models/NpsVote';

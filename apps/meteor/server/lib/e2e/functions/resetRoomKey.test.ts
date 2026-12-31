@@ -89,6 +89,38 @@ describe('replicateMongoSlice', () => {
 	});
 });
 
+describe('replicateMongoSlice with keys of a server-encrypted history', () => {
+	const roomKey = (index: number) => ({ e2eKeyId: `room-${index}`, E2EKey: `${index}`, ts: addSecondsToDate(index) });
+
+	it('keeps them however many room keys came after', () => {
+		const historyKey = { e2eKeyId: 'history-1', E2EKey: 'h', ts: addSecondsToDate(-1000) };
+		const result = replicateMongoSlice('current', {
+			E2EKey: 'now',
+			oldRoomKeys: [historyKey, ...Array.from({ length: 12 }, (_, index) => roomKey(index))],
+		});
+
+		expect(result.filter((key: { e2eKeyId: string }) => key.e2eKeyId === 'history-1')).to.have.lengthOf(1);
+	});
+
+	it('does not let them push room keys out', () => {
+		const historyKeys = Array.from({ length: 4 }, (_, index) => ({
+			e2eKeyId: `history-${index}`,
+			E2EKey: 'h',
+			ts: addSecondsToDate(100 + index),
+		}));
+		const result = replicateMongoSlice('current', {
+			E2EKey: 'now',
+			oldRoomKeys: [...historyKeys, ...Array.from({ length: 9 }, (_, index) => roomKey(index))],
+		});
+
+		expect(result.map((key: { e2eKeyId: string }) => key.e2eKeyId)).to.have.members([
+			'current',
+			...Array.from({ length: 9 }, (_, index) => `room-${index}`),
+			...historyKeys.map(({ e2eKeyId }) => e2eKeyId),
+		]);
+	});
+});
+
 describe('resetRoomKey', () => {
 	before(() => {
 		mockModel('Users', models.Users);

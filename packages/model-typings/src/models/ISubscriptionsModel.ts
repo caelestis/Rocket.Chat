@@ -186,6 +186,11 @@ export interface ISubscriptionsModel extends IBaseModel<ISubscription> {
 		excludeUserId: IUser['_id'],
 		usersLimit?: number,
 	): AggregationCursor<{ rid: IRoom['_id']; users: { _id: IUser['_id']; public_key: string }[] }>;
+	addOldRoomKeyByRoomIdAndUserId(
+		rid: IRoom['_id'],
+		uid: IUser['_id'],
+		key: NonNullable<ISubscription['oldRoomKeys']>[number],
+	): Promise<null | WithId<ISubscription>>;
 	countActiveUsersWithPublicE2EKeyByRoomIds(rids: IRoom['_id'][]): Promise<{ _id: IRoom['_id']; count: number }[]>;
 	findByUserId<T extends Document = ISubscription, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
 		userId: string,

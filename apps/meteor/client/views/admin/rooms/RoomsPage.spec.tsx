@@ -6,6 +6,7 @@ import RoomsPage from './RoomsPage';
 
 jest.mock('./RoomsTable', () => () => <p>all rooms</p>);
 jest.mock('./UnencryptedRoomsTab/UnencryptedRoomsTab', () => () => <p>rooms without encryption</p>);
+jest.mock('./EncryptedRoomsTab/EncryptedRoomsTab', () => () => <p>history encryption</p>);
 jest.mock('./EditRoomWithData', () => () => <p>room editor</p>);
 
 const FORCE_ENCRYPTION = 'force-room-e2e-encryption';
@@ -13,7 +14,11 @@ const FORCE_ENCRYPTION = 'force-room-e2e-encryption';
 const setup = ({ context, canForceEncryption }: { context?: string; canForceEncryption: boolean }) => {
 	const navigate = jest.fn();
 	const root = mockAppRoot()
-		.withTranslations('en', 'core', { All_rooms: 'All rooms', Rooms_without_encryption: 'Without encryption' })
+		.withTranslations('en', 'core', {
+			All_rooms: 'All rooms',
+			Rooms_history_encryption: 'History encryption',
+			Rooms_without_encryption: 'Without encryption',
+		})
 		.withRouter({ navigate });
 
 	if (context) {
@@ -37,11 +42,12 @@ describe('RoomsPage', () => {
 		expect(screen.queryByRole('tab')).not.toBeInTheDocument();
 	});
 
-	it('does not open the rooms without encryption through the address alone', () => {
-		setup({ context: 'unencrypted', canForceEncryption: false });
+	it.each(['unencrypted', 'encrypted'])('does not open the %s rooms through the address alone', (context) => {
+		setup({ context, canForceEncryption: false });
 
 		expect(screen.getByText('all rooms')).toBeInTheDocument();
 		expect(screen.queryByText('rooms without encryption')).not.toBeInTheDocument();
+		expect(screen.queryByText('history encryption')).not.toBeInTheDocument();
 		expect(screen.queryByText('room editor')).not.toBeInTheDocument();
 	});
 
@@ -67,6 +73,24 @@ describe('RoomsPage', () => {
 		await userEvent.click(screen.getByRole('tab', { name: 'All rooms' }));
 
 		expect(navigate).toHaveBeenCalledWith({ name: 'admin-rooms', params: {} });
+	});
+
+	it('offers the history encryption as a third tab', async () => {
+		const { navigate } = setup({ canForceEncryption: true });
+
+		await userEvent.click(screen.getByRole('tab', { name: 'History encryption' }));
+
+		expect(navigate).toHaveBeenCalledWith({ name: 'admin-rooms', params: { context: 'encrypted' } });
+	});
+
+	it('shows the history encryption in its tab, with no room editor', () => {
+		setup({ context: 'encrypted', canForceEncryption: true });
+
+		expect(screen.getByRole('tab', { name: 'History encryption' })).toHaveAttribute('aria-selected', 'true');
+		expect(screen.getByText('history encryption')).toBeInTheDocument();
+		expect(screen.queryByText('all rooms')).not.toBeInTheDocument();
+		expect(screen.queryByText('rooms without encryption')).not.toBeInTheDocument();
+		expect(screen.queryByText('room editor')).not.toBeInTheDocument();
 	});
 
 	it('still opens the room editor over the list of every room', () => {

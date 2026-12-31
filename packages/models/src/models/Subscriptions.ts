@@ -808,6 +808,14 @@ export class SubscriptionsRaw extends BaseRaw<ISubscription> implements ISubscri
 		]);
 	}
 
+	addOldRoomKeyByRoomIdAndUserId(
+		rid: IRoom['_id'],
+		uid: IUser['_id'],
+		key: NonNullable<ISubscription['oldRoomKeys']>[number],
+	): Promise<null | WithId<ISubscription>> {
+		return this.findOneAndUpdate({ rid, 'u._id': uid }, { $push: { oldRoomKeys: key } }, { returnDocument: 'after' });
+	}
+
 	countActiveUsersWithPublicE2EKeyByRoomIds(rids: IRoom['_id'][]): Promise<{ _id: IRoom['_id']; count: number }[]> {
 		return this.col
 			.aggregate<{ _id: IRoom['_id']; count: number }>([

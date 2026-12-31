@@ -9,7 +9,13 @@ import type {
 	EncryptedMessageContent,
 	EncryptedContent,
 } from '@rocket.chat/core-typings';
-import { isEncryptedMessageContent, isFileAttachment, isRemovedFileAttachment } from '@rocket.chat/core-typings';
+import {
+	isE2EEPinnedMessage,
+	isE2EHistoryKeyId,
+	isEncryptedMessageContent,
+	isFileAttachment,
+	isRemovedFileAttachment,
+} from '@rocket.chat/core-typings';
 import { Emitter } from '@rocket.chat/emitter';
 import type { Optional } from '@tanstack/react-query';
 import EJSON from 'ejson';
@@ -30,6 +36,9 @@ import { sdk } from '../SDKClient';
 import { roomCoordinator } from '../rooms/roomCoordinator';
 
 const log = createLogger('E2E:Room');
+
+/** A message whose history key arrived while it was being received is in the message store within moments; it is not expected there any longer than this. */
+const EXPECTED_IN_MESSAGE_STORE_MS = 60 * 1000;
 
 const KEY_ID = Symbol('keyID');
 const PAUSED = Symbol('PAUSED');
@@ -268,6 +277,117 @@ export class E2ERoom extends Emitter {
 		}
 
 		this.oldKeys = keys;
+	}
+
+	private readingOldRoomKeys: Promise<void> | undefined;
+
+	/** The messages left unread until the room receives the history key they were encrypted with, by key. */
+	private readonly awaitingHistoryKey = new Map<string, Set<IMessage['_id']>>();
+
+	private stopFollowingMessages: (() => void) | undefined;
+
+	/**
+	 * Takes in the old room keys the subscription gained after this room became ready, and reads
+	 * the messages that waited for one of them. Members receive such a key when the server
+	 * encrypts the history of the room.
+	 */
+	async refreshOldRoomKeys(oldRoomKeys: ISubscription['oldRoomKeys']): Promise<void> {
+		const read = new Set(this.oldKeys?.map(({ e2eKeyId }) => e2eKeyId));
+
+		if (oldRoomKeys?.some(({ e2eKeyId }) => !read.has(e2eKeyId))) {
+			this.readingOldRoomKeys ??= this.decryptOldRoomKeys().finally(() => {
+				this.readingOldRoomKeys = undefined;
+			});
+			await this.readingOldRoomKeys;
+		}
+
+		await this.readMessagesAwaitingHistoryKey();
+	}
+
+	/** Whether the room took in the old key, including one the member could not open. */
+	private receivedOldKey(keyId: string): boolean {
+		return this.oldKeys?.some(({ e2eKeyId }) => e2eKeyId === keyId) ?? false;
+	}
+
+	/**
+	 * Whether a message has to wait for a history key: the server encrypted `content` with it and
+	 * the room has not received it. The room remembers the message and reads it once the key and
+	 * the message are both there, so it is not shown as broken in the meantime.
+	 */
+	awaitsHistoryKey(messageId: IMessage['_id'], content: EncryptedContent): boolean {
+		if (content.algorithm !== 'rc.v2.aes-sha2' || !isE2EHistoryKeyId(content.kid) || this.receivedOldKey(content.kid)) {
+			return false;
+		}
+
+		this.awaitingHistoryKey.set(content.kid, (this.awaitingHistoryKey.get(content.kid) ?? new Set()).add(messageId));
+		return true;
+	}
+
+	private async readMessagesAwaitingHistoryKey(): Promise<void> {
+		for (const [keyId, messageIds] of this.awaitingHistoryKey) {
+			if (!this.receivedOldKey(keyId)) {
+				continue;
+			}
+
+			for (const _id of messageIds) {
+				const waiting = Messages.state.get(_id);
+				if (!waiting) {
+					continue;
+				}
+
+				messageIds.delete(_id);
+				const read = await this.readAsWhenReceived(waiting);
+				if (read !== waiting && Messages.state.get(_id) === waiting) {
+					Messages.state.store(read);
+				}
+			}
+
+			if (messageIds.size === 0) {
+				this.awaitingHistoryKey.delete(keyId);
+			}
+		}
+
+		this.followMessagesWhileExpected();
+	}
+
+	private readAsWhenReceived(message: IMessage): Promise<IMessage> {
+		if (isE2EEPinnedMessage(message)) {
+			return e2e.decryptPinnedMessage({ ...message, attachments: [{ ...message.attachments[0] }] });
+		}
+
+		return e2e.decryptMessage(message);
+	}
+
+	/**
+	 * A message can still be on its way to the message store when its key arrives. The store is
+	 * followed until every such message got there and was read, or is no longer expected.
+	 */
+	private followMessagesWhileExpected(): void {
+		if (!this.keysOfExpectedMessages().length) {
+			this.stopFollowingMessages?.();
+			this.stopFollowingMessages = undefined;
+			return;
+		}
+
+		if (this.stopFollowingMessages) {
+			return;
+		}
+
+		const unfollow = Messages.use.subscribe(() => void this.readMessagesAwaitingHistoryKey());
+		const expectedUntil = setTimeout(() => {
+			this.keysOfExpectedMessages().forEach((keyId) => this.awaitingHistoryKey.delete(keyId));
+			this.followMessagesWhileExpected();
+		}, EXPECTED_IN_MESSAGE_STORE_MS);
+
+		this.stopFollowingMessages = () => {
+			clearTimeout(expectedUntil);
+			unfollow();
+		};
+	}
+
+	/** The history keys the room received while messages encrypted with them had yet to reach the message store. */
+	private keysOfExpectedMessages(): string[] {
+		return Array.from(this.awaitingHistoryKey.keys()).filter((keyId) => this.receivedOldKey(keyId));
 	}
 
 	async exportOldRoomKeys(oldKeys: ISubscription['oldRoomKeys']) {
@@ -739,6 +859,10 @@ export class E2ERoom extends Emitter {
 		}
 
 		if (isEncryptedMessageContent(message)) {
+			if (this.awaitsHistoryKey(message._id, message.content)) {
+				return message;
+			}
+
 			return {
 				...(await this.decryptMessageContent({ ...message })),
 				e2e: 'done' as const,

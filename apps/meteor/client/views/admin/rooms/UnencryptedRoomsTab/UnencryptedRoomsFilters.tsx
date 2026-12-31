@@ -1,4 +1,4 @@
-import { Button } from '@rocket.chat/fuselage';
+import { Button, ButtonGroup } from '@rocket.chat/fuselage';
 import type { OptionProp } from '@rocket.chat/ui-client';
 import { MultiSelectCustom } from '@rocket.chat/ui-client';
 import type { ChangeEvent } from 'react';
@@ -22,6 +22,7 @@ export type UnencryptedRoomsFiltersProps = {
 	onTypesChange: (types: FilterableRoomType[]) => void;
 	selectedCount: number;
 	onEnableEncryption: () => void;
+	onEncryptHistory: () => void;
 };
 
 const UnencryptedRoomsFilters = ({
@@ -31,6 +32,7 @@ const UnencryptedRoomsFilters = ({
 	onTypesChange,
 	selectedCount,
 	onEnableEncryption,
+	onEncryptHistory,
 }: UnencryptedRoomsFiltersProps) => {
 	const { t } = useTranslation();
 
@@ -59,9 +61,14 @@ const UnencryptedRoomsFilters = ({
 					setSelectedOptions={(options) => onTypesChange(options.map(({ id }) => id).filter(isFilterableRoomType))}
 				/>
 			</FilterBarFilters>
-			<Button variant='primary' disabled={selectedCount === 0} onClick={onEnableEncryption}>
-				{t('Enable_encryption_in_selected_rooms', { selected: selectedCount })}
-			</Button>
+			<ButtonGroup>
+				<Button variant='primary' disabled={selectedCount === 0} onClick={onEnableEncryption}>
+					{t('Enable_encryption_in_selected_rooms', { selected: selectedCount })}
+				</Button>
+				<Button disabled={selectedCount === 0} onClick={onEncryptHistory}>
+					{t('Enable_encryption_and_encrypt_history_in_selected_rooms', { selected: selectedCount })}
+				</Button>
+			</ButtonGroup>
 		</FilterBar>
 	);
 };

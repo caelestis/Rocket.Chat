@@ -38,6 +38,7 @@ export type * from './models/ILoginServiceConfigurationModel';
 export type * from './models/IMessagesModel';
 export type * from './models/INotificationQueueModel';
 export type * from './models/IScheduledMessagesModel';
+export type * from './models/IE2EHistoryEncryptionsModel';
 export type * from './models/IMessageRemindersModel';
 export type * from './models/INpsModel';
 export type * from './models/INpsVoteModel';
