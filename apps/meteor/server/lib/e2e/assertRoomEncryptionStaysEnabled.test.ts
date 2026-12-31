@@ -24,6 +24,15 @@ describe('assertRoomEncryptionStaysEnabled', () => {
 			.with.property('error', 'error-encryption-cannot-be-disabled');
 	});
 
+	// The room model stores every value but `true` as "off", and `rooms.saveRoomSettings` lets `null` through.
+	it('refuses every value the room would store as off, not only false', () => {
+		for (const encrypted of [null, undefined, '', 0]) {
+			expect(() => assertRoomEncryptionStaysEnabled({ encrypted: true }, { encrypted }), `encrypted: ${JSON.stringify(encrypted)}`)
+				.to.throw()
+				.with.property('error', 'error-encryption-cannot-be-disabled');
+		}
+	});
+
 	it('refuses to make an encrypted room public', () => {
 		expect(() => assertRoomEncryptionStaysEnabled({ encrypted: true }, { type: 'c' }))
 			.to.throw()

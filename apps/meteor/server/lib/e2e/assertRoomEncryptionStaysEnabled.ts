@@ -9,13 +9,16 @@ import { settings } from '../../settings';
  */
 export const assertRoomEncryptionStaysEnabled = (
 	room: Pick<IRoom, 'encrypted'>,
-	next: { encrypted?: boolean; type?: IRoom['t'] },
+	next: { encrypted?: unknown; type?: IRoom['t'] },
 ): void => {
 	if (!room.encrypted || !settings.get<boolean>('E2E_Enable') || !settings.get<boolean>('E2E_Prevent_Disabling_Encryption')) {
 		return;
 	}
 
-	if (next.encrypted === false || next.type === 'c') {
+	// The room model stores every value but `true` as off, so only `true` keeps encryption on.
+	const turnsEncryptionOff = 'encrypted' in next && next.encrypted !== true;
+
+	if (turnsEncryptionOff || next.type === 'c') {
 		throw new ClientSafeError('error-encryption-cannot-be-disabled', 'Workspace policy does not allow turning encryption off in a room', {
 			action: 'Change_Room_Encrypted',
 		});
