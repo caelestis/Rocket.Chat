@@ -14,19 +14,19 @@ built from the same Dockerfile upstream uses.
 
 ## Branch and tag model
 
-- `master` holds the fork: the upstream release tag (`9.1.2` today) plus one commit per
+- `master` holds the fork: the upstream release tag (`9.1.3` today) plus one commit per
   feature on top. Keep it that way; see `docs/features/` for what each commit is.
 - A production build is a tag on `master` named `<upstream>-custom.<n>`, for example
-  `9.1.2-custom.1`. The suffix says which upstream release it contains; `n` increments
+  `9.1.3-custom.1`. The suffix says which upstream release it contains; `n` increments
   for fixes on the same base.
 - Moving to a new upstream release is a rebase, then a new tag:
 
 ```sh
 git fetch origin --tags
-git rebase --onto 9.2.0 9.1.2 master
+git rebase --onto 9.2.0 9.1.3 master
 # fix conflicts, run the checks, then
 git tag 9.2.0-custom.1
-git push fork master --force-with-lease && git push fork 8.10.0-custom.1
+git push fork master --force-with-lease && git push fork 9.2.0-custom.1
 ```
 
 `origin` is upstream `RocketChat/Rocket.Chat`; `fork` is your own GitHub repository.
@@ -52,7 +52,7 @@ echo <PAT with read:packages> | docker login ghcr.io -u <owner> --password-stdin
 
 ### Locally
 
-`scripts/build-custom-image.sh ghcr.io/<owner>/rocket.chat:9.1.2-custom.1 --push`
+`scripts/build-custom-image.sh ghcr.io/<owner>/rocket.chat:9.1.3-custom.1 --push`
 does the same on the current machine. It needs Meteor, Node and Yarn set up as for
 development, and Docker with buildx. It always targets `linux/amd64`.
 
@@ -62,7 +62,7 @@ In the rocketchat-compose directory on the server, in `.env`:
 
 ```
 IMAGE=ghcr.io/<owner>/rocket.chat
-RELEASE=9.1.2-custom.1
+RELEASE=9.1.3-custom.1
 ```
 
 then `docker compose pull && docker compose up -d`. Rolling back is setting `RELEASE`

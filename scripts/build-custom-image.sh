@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds this fork into a Docker image on the current machine.
 #
-#   scripts/build-custom-image.sh ghcr.io/<owner>/rocket.chat:9.1.2-custom.1 [--push]
+#   scripts/build-custom-image.sh ghcr.io/<owner>/rocket.chat:9.1.3-custom.1 [--push]
 #
 # Needs Node from package.json (volta), Yarn 4 via corepack, Meteor from
 # apps/meteor/.meteor/release and Docker with buildx. The image targets linux/amd64;
@@ -9,7 +9,7 @@
 # takes a while but produces the same image the GitHub workflow does.
 set -euo pipefail
 
-IMAGE="${1:?image name with tag, e.g. ghcr.io/me/rocket.chat:9.1.2-custom.1}"
+IMAGE="${1:?image name with tag, e.g. ghcr.io/me/rocket.chat:9.1.3-custom.1}"
 PUSH="${2:-}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST=/tmp/rocketchat-dist
