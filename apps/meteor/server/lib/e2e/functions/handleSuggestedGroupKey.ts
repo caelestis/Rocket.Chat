@@ -1,7 +1,26 @@
 import { ClientSafeError } from '@rocket.chat/core-services';
+import type { ISubscription } from '@rocket.chat/core-typings';
 import { Rooms, Subscriptions } from '@rocket.chat/models';
 
 import { notifyOnSubscriptionChangedById, notifyOnRoomChangedById } from '../../notifyListener';
+
+/**
+ * The old room keys a member ends up with when they accept a suggestion: the ones they have plus
+ * the suggested ones they lack. `undefined` when the suggestion brings nothing they lack.
+ */
+const withSuggestedOldKeys = (
+	own: ISubscription['oldRoomKeys'],
+	suggested: ISubscription['suggestedOldRoomKeys'],
+): ISubscription['oldRoomKeys'] => {
+	if (!own?.length) {
+		return suggested;
+	}
+
+	const owned = new Set(own.map(({ e2eKeyId }) => e2eKeyId));
+	const lacking = suggested?.filter(({ e2eKeyId }) => !owned.has(e2eKeyId)) ?? [];
+
+	return lacking.length > 0 ? [...own, ...lacking] : undefined;
+};
 
 export async function handleSuggestedGroupKey(
 	handle: 'accept' | 'reject',
@@ -24,10 +43,11 @@ export async function handleSuggestedGroupKey(
 	}
 
 	if (handle === 'accept') {
-		// A merging process can happen here, but we're not doing that for now
-		// If a user already has oldRoomKeys, we will ignore the suggested ones
-		const oldKeys = sub.oldRoomKeys ? undefined : sub.suggestedOldRoomKeys;
-		await Subscriptions.setGroupE2EKeyAndOldRoomKeys(sub._id, suggestedKey, oldKeys);
+		await Subscriptions.setGroupE2EKeyAndOldRoomKeys(
+			sub._id,
+			suggestedKey,
+			withSuggestedOldKeys(sub.oldRoomKeys, sub.suggestedOldRoomKeys),
+		);
 		const { modifiedCount } = await Rooms.removeUsersFromE2EEQueueByRoomId(sub.rid, [userId]);
 		if (modifiedCount) {
 			void notifyOnRoomChangedById(sub.rid);
