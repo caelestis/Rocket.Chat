@@ -596,10 +596,25 @@ export class SubscriptionsRaw extends BaseRaw<ISubscription> implements ISubscri
 		return this.updateMany(query, update);
 	}
 
-	async setGroupE2EKeyAndOldRoomKeys(_id: string, key: string, oldRoomKeys?: ISubscription['oldRoomKeys']): Promise<UpdateResult> {
-		const query = { _id };
-		const update = { $set: { E2EKey: key, ...(oldRoomKeys && { oldRoomKeys }) } };
-		return this.updateOne(query, update);
+	/** Accepts exactly the pending suggestion without replacing keys the member has already received. */
+	setGroupE2EKeyAndOldRoomKeys(_id: string, suggestedKey: string): Promise<UpdateResult> {
+		return this.updateOne({ _id, E2ESuggestedKey: suggestedKey }, [
+			{
+				$set: {
+					E2EKey: '$E2ESuggestedKey',
+					oldRoomKeys: {
+						$reduce: {
+							input: { $ifNull: ['$suggestedOldRoomKeys', []] },
+							initialValue: { $ifNull: ['$oldRoomKeys', []] },
+							in: {
+								$cond: [{ $in: ['$$this.e2eKeyId', '$$value.e2eKeyId'] }, '$$value', { $concatArrays: ['$$value', ['$$this']] }],
+							},
+						},
+					},
+				},
+			},
+			{ $unset: ['E2ESuggestedKey', 'suggestedOldRoomKeys'] },
+		]);
 	}
 
 	async setGroupE2EKey(_id: string, key: string): Promise<UpdateResult> {
@@ -632,8 +647,8 @@ export class SubscriptionsRaw extends BaseRaw<ISubscription> implements ISubscri
 		return this.findOneAndUpdate(query, update, { returnDocument: 'after' });
 	}
 
-	unsetGroupE2ESuggestedKeyAndOldRoomKeys(_id: string): Promise<UpdateResult | Document> {
-		const query = { _id };
+	unsetGroupE2ESuggestedKeyAndOldRoomKeys(_id: string, suggestedKey: string): Promise<UpdateResult> {
+		const query = { _id, E2ESuggestedKey: suggestedKey };
 		return this.updateOne(query, { $unset: { E2ESuggestedKey: 1, suggestedOldRoomKeys: 1 } });
 	}
 
@@ -738,6 +753,39 @@ export class SubscriptionsRaw extends BaseRaw<ISubscription> implements ISubscri
 		return this.col.distinct('autoTranslateLanguage', query);
 	}
 
+	findWithGroupKeyByRoomId(rid: string): FindCursor<ISubscription> {
+		return this.find({ rid, $or: [{ E2EKey: { $exists: true } }, { E2ESuggestedKey: { $exists: true } }] });
+	}
+
+	/** A reset keeps keys delivered after the caller selected the keys to retain. */
+	async resetGroupKeys(entries: { _id: string; previousIds: string[]; retained: ISubscription['oldRoomKeys'] }[]): Promise<void> {
+		await this.col.bulkWrite(
+			entries.map(({ _id, previousIds, retained }) => {
+				const delivered = {
+					$filter: {
+						input: { $ifNull: ['$oldRoomKeys', []] },
+						as: 'key',
+						cond: { $not: [{ $in: ['$$key.e2eKeyId', { $literal: previousIds }] }] },
+					},
+				};
+				return {
+					updateOne: {
+						filter: { _id },
+						update: [
+							{ $unset: ['E2EKey', 'E2ESuggestedKey', 'suggestedOldRoomKeys'] },
+							{
+								$set: {
+									_updatedAt: '$$NOW',
+									...(retained && { oldRoomKeys: { $concatArrays: [{ $literal: retained }, delivered] } }),
+								},
+							},
+						],
+					},
+				};
+			}),
+		);
+	}
+
 	findByRidWithoutE2EKey<T extends Document = ISubscription, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
 		rid: string,
 		options?: O,
@@ -808,12 +856,59 @@ export class SubscriptionsRaw extends BaseRaw<ISubscription> implements ISubscri
 		]);
 	}
 
+	findUsersMissingHistoryKeysByRoomId(
+		rid: IRoom['_id'],
+		ids: string[],
+		after: string | undefined,
+		limit: number,
+	): AggregationCursor<{ _id: string; publicKey: string; missing: string[] }> {
+		return this.col.aggregate([
+			{
+				$match: {
+					rid,
+					'E2EKey': { $type: 'string', $ne: '' },
+					'oldRoomKeys.e2eKeyId': { $not: { $all: ids } },
+					...(after && { 'u._id': { $gt: after } }),
+				},
+			},
+			{ $sort: { 'u._id': 1 } },
+			{
+				$lookup: {
+					from: 'users',
+					localField: 'u._id',
+					foreignField: '_id',
+					pipeline: [{ $match: { 'active': true, 'e2e.public_key': { $type: 'string', $ne: '' } } }, { $project: { 'e2e.public_key': 1 } }],
+					as: 'member',
+				},
+			},
+			{ $unwind: '$member' },
+			{ $limit: limit },
+			{
+				$project: {
+					_id: '$member._id',
+					publicKey: '$member.e2e.public_key',
+					missing: { $setDifference: [{ $literal: ids }, { $ifNull: ['$oldRoomKeys.e2eKeyId', []] }] },
+				},
+			},
+		]);
+	}
+
 	addOldRoomKeyByRoomIdAndUserId(
 		rid: IRoom['_id'],
 		uid: IUser['_id'],
 		key: NonNullable<ISubscription['oldRoomKeys']>[number],
+		requireCurrentKey = false,
 	): Promise<null | WithId<ISubscription>> {
-		return this.findOneAndUpdate({ rid, 'u._id': uid }, { $push: { oldRoomKeys: key } }, { returnDocument: 'after' });
+		return this.findOneAndUpdate(
+			{
+				rid,
+				'u._id': uid,
+				'oldRoomKeys.e2eKeyId': { $ne: key.e2eKeyId },
+				...(requireCurrentKey && { E2EKey: { $exists: true, $ne: '' } }),
+			},
+			{ $push: { oldRoomKeys: key } },
+			{ returnDocument: 'after' },
+		);
 	}
 
 	countActiveUsersWithPublicE2EKeyByRoomIds(rids: IRoom['_id'][]): Promise<{ _id: IRoom['_id']; count: number }[]> {

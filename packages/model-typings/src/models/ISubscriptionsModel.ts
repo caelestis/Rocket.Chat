@@ -136,7 +136,7 @@ export interface ISubscriptionsModel extends IBaseModel<ISubscription> {
 
 	setGroupE2EKey(_id: string, key: string): Promise<UpdateResult>;
 
-	setGroupE2EKeyAndOldRoomKeys(_id: string, key: string, oldRoomKeys: ISubscription['oldRoomKeys']): Promise<UpdateResult>;
+	setGroupE2EKeyAndOldRoomKeys(_id: string, suggestedKey: string): Promise<UpdateResult>;
 
 	setGroupE2ESuggestedKey(uid: string, rid: string, key: string): Promise<null | WithId<ISubscription>>;
 
@@ -147,7 +147,7 @@ export interface ISubscriptionsModel extends IBaseModel<ISubscription> {
 		suggestedOldRoomKeys: ISubscription['suggestedOldRoomKeys'],
 	): Promise<null | WithId<ISubscription>>;
 
-	unsetGroupE2ESuggestedKeyAndOldRoomKeys(_id: string): Promise<UpdateResult | Document>;
+	unsetGroupE2ESuggestedKeyAndOldRoomKeys(_id: string, suggestedKey: string): Promise<UpdateResult>;
 
 	setOnHoldByRoomId(roomId: string): Promise<UpdateResult>;
 	unsetOnHoldByRoomId(roomId: string): Promise<UpdateResult>;
@@ -177,6 +177,10 @@ export interface ISubscriptionsModel extends IBaseModel<ISubscription> {
 
 	getAutoTranslateLanguagesByRoomAndNotUser(rid: string, userId: string): Promise<(string | undefined)[]>;
 
+	findWithGroupKeyByRoomId(rid: string): FindCursor<ISubscription>;
+
+	resetGroupKeys(entries: { _id: string; previousIds: string[]; retained: ISubscription['oldRoomKeys'] }[]): Promise<void>;
+
 	findByRidWithoutE2EKey<T extends Document = ISubscription, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
 		rid: string,
 		options: O,
@@ -186,10 +190,17 @@ export interface ISubscriptionsModel extends IBaseModel<ISubscription> {
 		excludeUserId: IUser['_id'],
 		usersLimit?: number,
 	): AggregationCursor<{ rid: IRoom['_id']; users: { _id: IUser['_id']; public_key: string }[] }>;
+	findUsersMissingHistoryKeysByRoomId(
+		rid: IRoom['_id'],
+		ids: string[],
+		after: string | undefined,
+		limit: number,
+	): AggregationCursor<{ _id: string; publicKey: string; missing: string[] }>;
 	addOldRoomKeyByRoomIdAndUserId(
 		rid: IRoom['_id'],
 		uid: IUser['_id'],
 		key: NonNullable<ISubscription['oldRoomKeys']>[number],
+		requireCurrentKey?: boolean,
 	): Promise<null | WithId<ISubscription>>;
 	countActiveUsersWithPublicE2EKeyByRoomIds(rids: IRoom['_id'][]): Promise<{ _id: IRoom['_id']; count: number }[]>;
 	findByUserId<T extends Document = ISubscription, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(

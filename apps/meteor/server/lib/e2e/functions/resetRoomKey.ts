@@ -1,9 +1,8 @@
 import { isE2EHistoryKeyId } from '@rocket.chat/core-typings';
 import type { ISubscription, IUser, IRoom } from '@rocket.chat/core-typings';
 import { Rooms, Subscriptions, Users } from '@rocket.chat/models';
-import type { AnyBulkWriteOperation } from 'mongodb';
 
-import { notifyOnRoomChanged, notifyOnSubscriptionChanged } from '../../notifyListener';
+import { notifyOnRoomChanged, notifyOnSubscriptionChanged, notifyOnSubscriptionChangedByRoomIdAndUserIds } from '../../notifyListener';
 
 /** How many past room keys a member keeps. The keys of a server-encrypted history are kept on top of them, always. */
 const KEPT_OLD_ROOM_KEYS = 10;
@@ -27,59 +26,37 @@ export async function resetRoomKey(roomId: string, userId: string, newRoomKey: s
 		throw new Error('error-room-not-encrypted');
 	}
 
-	// We will update the subs of everyone who has a key for the room. For the ones that don't have, we will do nothing
-	const notifySubs = [];
-	const updateOps: AnyBulkWriteOperation<ISubscription>[] = [];
 	const e2eQueue: IRoom['usersWaitingForE2EKeys'] = [];
+	const batch: ISubscription[] = [];
+	const previousKeyId = room.e2eKeyId;
+	const flush = async () => {
+		const members = batch.splice(0);
+		await Subscriptions.resetGroupKeys(
+			members.map((sub) => ({
+				_id: sub._id,
+				previousIds: sub.oldRoomKeys?.map(({ e2eKeyId }) => e2eKeyId) ?? [],
+				retained: replicateMongoSlice(previousKeyId, sub),
+			})),
+		);
+		const others = members.map(({ u }) => u._id).filter((uid) => uid !== userId);
+		if (others.length) {
+			await notifyOnSubscriptionChangedByRoomIdAndUserIds(roomId, others);
+		}
+	};
 
-	for await (const sub of Subscriptions.find({
-		rid: roomId,
-		$or: [{ E2EKey: { $exists: true } }, { E2ESuggestedKey: { $exists: true } }],
-	})) {
-		// This replicates the oldRoomKeys array modifications allowing us to have the changes locally without finding them again
-		// which allows for quicker notifying
-		const keys = replicateMongoSlice(room.e2eKeyId, sub);
-		delete sub.E2ESuggestedKey;
-		delete sub.E2EKey;
-		delete sub.suggestedOldRoomKeys;
-
-		const updateSet = {
-			$set: {
-				...(keys && { oldRoomKeys: keys }),
-			},
-		};
-		updateOps.push({
-			updateOne: {
-				filter: { _id: sub._id },
-				update: {
-					$unset: { E2EKey: 1, E2ESuggestedKey: 1, suggestedOldRoomKeys: 1 },
-					...(Object.keys(updateSet.$set).length && updateSet),
-				},
-			},
-		});
-
+	for await (const sub of Subscriptions.findWithGroupKeyByRoomId(roomId)) {
+		batch.push(sub);
 		if (userId !== sub.u._id) {
-			// Avoid notifying requesting user as notify will happen at the end
-			notifySubs.push({
-				...sub,
-				...(keys && { oldRoomKeys: keys }),
-			});
-
-			// This is for allowing the key distribution process to start inmediately
 			pushToLimit(e2eQueue, { userId: sub.u._id, ts: new Date() });
 		}
-
-		if (updateOps.length >= 100) {
-			await writeAndNotify(updateOps, notifySubs);
+		if (batch.length >= 100) {
+			await flush();
 		}
 	}
-
-	if (updateOps.length > 0) {
-		await writeAndNotify(updateOps, notifySubs);
+	if (batch.length) {
+		await flush();
 	}
 
-	// after the old keys have been moved to the new prop, store room key on room + the e2e queue so key can be exchanged
-	// todo move to model method
 	const roomResult = await Rooms.resetRoomKeyAndSetE2EEQueueByRoomId(roomId, newRoomKeyId, e2eQueue);
 	// And set the new key to the user that called the func
 	const result = await Subscriptions.setE2EKeyByUserIdAndRoomId(userId, roomId, newRoomKey);
@@ -100,15 +77,6 @@ export function pushToLimit(
 	if (arr.length < limit) {
 		arr.push(item);
 	}
-}
-
-async function writeAndNotify(updateOps: AnyBulkWriteOperation<ISubscription>[], notifySubs: ISubscription[]) {
-	await Subscriptions.col.bulkWrite([...updateOps]);
-	notifySubs.forEach((sub) => {
-		void notifyOnSubscriptionChanged(sub);
-	});
-	notifySubs.length = 0;
-	updateOps.length = 0;
 }
 
 export function replicateMongoSlice(keyId: string, sub: ISubscription) {

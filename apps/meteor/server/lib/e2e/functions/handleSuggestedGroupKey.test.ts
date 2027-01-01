@@ -5,15 +5,18 @@ import { expect } from 'chai';
 import proxyquire from 'proxyquire';
 import sinon from 'sinon';
 
-const Subscriptions = {
-	findOneByRoomIdAndUserId: sinon.stub(),
-	setGroupE2EKeyAndOldRoomKeys: sinon.stub(),
-	unsetGroupE2ESuggestedKeyAndOldRoomKeys: sinon.stub(),
-};
-const Rooms = { removeUsersFromE2EEQueueByRoomId: sinon.stub(), addUserIdToE2EEQueueByRoomIds: sinon.stub() };
+const sandbox = sinon.createSandbox();
 
+const Subscriptions = {
+	findOneByRoomIdAndUserId: sandbox.stub(),
+	setGroupE2EKeyAndOldRoomKeys: sandbox.stub(),
+	unsetGroupE2ESuggestedKeyAndOldRoomKeys: sandbox.stub(),
+};
+const Rooms = { removeUsersFromE2EEQueueByRoomId: sandbox.stub(), addUserIdToE2EEQueueByRoomIds: sandbox.stub() };
+
+const notifyOnSubscriptionChangedById = sandbox.stub();
 const { handleSuggestedGroupKey } = proxyquire.noCallThru().load('./handleSuggestedGroupKey', {
-	'../../notifyListener': { notifyOnSubscriptionChangedById: sinon.stub(), notifyOnRoomChangedById: sinon.stub() },
+	'../../notifyListener': { notifyOnSubscriptionChangedById, notifyOnRoomChangedById: sandbox.stub() },
 });
 
 const oldKey = (e2eKeyId: string) => ({ e2eKeyId, ts: new Date(0), E2EKey: `wrapped-${e2eKeyId}` });
@@ -28,38 +31,40 @@ describe('handleSuggestedGroupKey', () => {
 	});
 
 	beforeEach(() => {
-		sinon.reset();
+		sandbox.reset();
 		Rooms.removeUsersFromE2EEQueueByRoomId.resolves({ modifiedCount: 0 });
 		Rooms.addUserIdToE2EEQueueByRoomIds.resolves({ modifiedCount: 0 });
-		Subscriptions.unsetGroupE2ESuggestedKeyAndOldRoomKeys.resolves({ modifiedCount: 0 });
+		Subscriptions.unsetGroupE2ESuggestedKeyAndOldRoomKeys.resolves({ modifiedCount: 1 });
+		Subscriptions.setGroupE2EKeyAndOldRoomKeys.resolves({ modifiedCount: 1 });
 	});
 
-	it('takes the suggested old keys when the member has none', async () => {
-		subscription({ suggestedOldRoomKeys: [oldKey('k1'), oldKey('k2')] });
-
-		await handleSuggestedGroupKey('accept', 'r1', 'alice', 'test');
-
-		expect(Subscriptions.setGroupE2EKeyAndOldRoomKeys.calledOnceWith('sub1', 'suggested', [oldKey('k1'), oldKey('k2')])).to.be.true;
-	});
-
-	it('adds the suggested old keys the member lacks to the ones they have', async () => {
+	it('accepts the current suggestion without writing the snapshot of old keys back', async () => {
 		subscription({ oldRoomKeys: [oldKey('history-1')], suggestedOldRoomKeys: [oldKey('k1'), oldKey('history-1'), oldKey('k2')] });
-
 		await handleSuggestedGroupKey('accept', 'r1', 'alice', 'test');
 
-		expect(Subscriptions.setGroupE2EKeyAndOldRoomKeys.firstCall.args).to.deep.equal([
-			'sub1',
-			'suggested',
-			[oldKey('history-1'), oldKey('k1'), oldKey('k2')],
-		]);
+		expect(Subscriptions.setGroupE2EKeyAndOldRoomKeys.calledOnceWithExactly('sub1', 'suggested')).to.be.true;
+		expect(Subscriptions.unsetGroupE2ESuggestedKeyAndOldRoomKeys.called).to.be.false;
+		expect(notifyOnSubscriptionChangedById.calledOnceWith('sub1')).to.be.true;
+		expect(Rooms.removeUsersFromE2EEQueueByRoomId.calledOnceWith('r1', ['alice'])).to.be.true;
 	});
 
-	it('leaves the old keys of the member alone when the suggestion brings none they lack', async () => {
-		subscription({ oldRoomKeys: [oldKey('k1')], suggestedOldRoomKeys: [oldKey('k1')] });
-
+	it('does not consume a newer suggestion or update the queue after losing the race', async () => {
+		subscription({});
+		Subscriptions.setGroupE2EKeyAndOldRoomKeys.resolves({ modifiedCount: 0 });
 		await handleSuggestedGroupKey('accept', 'r1', 'alice', 'test');
 
-		expect(Subscriptions.setGroupE2EKeyAndOldRoomKeys.calledOnceWith('sub1', 'suggested', undefined)).to.be.true;
+		expect(Subscriptions.unsetGroupE2ESuggestedKeyAndOldRoomKeys.called).to.be.false;
+		expect(notifyOnSubscriptionChangedById.called).to.be.false;
+		expect(Rooms.removeUsersFromE2EEQueueByRoomId.called).to.be.false;
+	});
+
+	it('leaves the queue alone if the rejected suggestion has changed', async () => {
+		subscription({});
+		Subscriptions.unsetGroupE2ESuggestedKeyAndOldRoomKeys.resolves({ modifiedCount: 0 });
+		await handleSuggestedGroupKey('reject', 'r1', 'alice', 'test');
+
+		expect(Subscriptions.unsetGroupE2ESuggestedKeyAndOldRoomKeys.calledOnceWithExactly('sub1', 'suggested')).to.be.true;
+		expect(Rooms.addUserIdToE2EEQueueByRoomIds.called).to.be.false;
 	});
 
 	it('stores nothing when the member rejects the key', async () => {

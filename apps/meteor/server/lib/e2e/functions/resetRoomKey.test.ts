@@ -20,10 +20,8 @@ const models = {
 		resetRoomKeyAndSetE2EEQueueByRoomId: sinon.stub(),
 	},
 	Subscriptions: {
-		find: sinon.stub(),
-		col: {
-			bulkWrite: sinon.stub(),
-		},
+		findWithGroupKeyByRoomId: sinon.stub(),
+		resetGroupKeys: sinon.stub(),
 		setE2EKeyByUserIdAndRoomId: sinon.stub(),
 	},
 };
@@ -32,6 +30,7 @@ const { resetRoomKey, pushToLimit, replicateMongoSlice } = proxyquire.noCallThru
 	'../../notifyListener': {
 		notifyOnRoomChanged: sinon.stub(),
 		notifyOnSubscriptionChanged: sinon.stub(),
+		notifyOnSubscriptionChangedByRoomIdAndUserIds: sinon.stub(),
 	},
 });
 
@@ -133,7 +132,7 @@ describe('resetRoomKey', () => {
 		models.Rooms.findOneById.reset();
 		models.Rooms.resetRoomKeyAndSetE2EEQueueByRoomId.reset();
 		models.Subscriptions.setE2EKeyByUserIdAndRoomId.reset();
-		models.Subscriptions.col.bulkWrite.reset();
+		models.Subscriptions.resetGroupKeys.reset();
 	});
 
 	it('should fail if userId does not exist', async () => {
@@ -181,40 +180,27 @@ describe('resetRoomKey', () => {
 
 		models.Users.findOneById.resolves({ e2e: { private_key: 'a', public_key: 'b' } });
 		models.Rooms.findOneById.resolves({ e2eKeyId: '5' });
-		models.Subscriptions.find.returns(generateSubs());
+		models.Subscriptions.findWithGroupKeyByRoomId.returns(generateSubs());
 
 		models.Rooms.resetRoomKeyAndSetE2EEQueueByRoomId.resolves({ value: { e2eKeyId: '5' } });
 		models.Subscriptions.setE2EKeyByUserIdAndRoomId.resolves({ value: { e2eKeyId: '5' } });
 
 		await resetRoomKey('1', '2', '3', '4');
 
-		expect(models.Subscriptions.col.bulkWrite.callCount).to.equal(1);
-		const updateOps = models.Subscriptions.col.bulkWrite.getCall(0).args[0];
+		expect(models.Subscriptions.resetGroupKeys.callCount).to.equal(1);
+		const updateOps = models.Subscriptions.resetGroupKeys.getCall(0).args[0];
 		expect(updateOps).to.have.lengthOf(10);
-		expect(updateOps.every((op: any) => op.updateOne)).to.be.true;
-		updateOps.forEach((op: any) => {
-			const sub = subs.find((s: any) => s._id === op.updateOne.filter._id);
-
-			expect(op.updateOne.update.$unset).to.be.deep.equal({ E2EKey: 1, E2ESuggestedKey: 1, suggestedOldRoomKeys: 1 });
-
-			if (sub?.E2EKey && sub?.oldRoomKeys?.length < 10) {
-				expect(op.updateOne.update.$set.oldRoomKeys).to.have.length(sub.oldRoomKeys.length + 1);
-				expect(
-					op.updateOne.update.$set.oldRoomKeys.every((key: any) =>
-						[...sub.oldRoomKeys.map((k: any) => k.E2EKey), sub.E2EKey].includes(key.E2EKey),
-					),
-				).to.be.true;
+		expect(models.Subscriptions.findWithGroupKeyByRoomId.calledOnceWith('1')).to.be.true;
+		for (const { _id, retained, previousIds } of updateOps) {
+			const sub = subs.find((s) => s._id === _id);
+			expect(previousIds).to.deep.equal(sub?.oldRoomKeys?.map(({ e2eKeyId }: { e2eKeyId: string }) => e2eKeyId) ?? []);
+			if (sub?.E2EKey) {
+				expect(retained).to.have.lengthOf(Math.min(10, (sub.oldRoomKeys?.length ?? 0) + 1));
+				expect(retained[0].E2EKey).to.equal(sub.E2EKey);
+			} else {
+				expect(retained).to.be.undefined;
 			}
-
-			if (!sub?.E2EKey && !sub?.oldRoomKeys) {
-				expect(op.updateOne.update).to.not.to.have.property('$set');
-			}
-
-			if (sub?.oldRoomKeys?.length === 10 && sub?.E2EKey) {
-				expect(op.updateOne.update.$set.oldRoomKeys).to.have.length(10);
-				expect(op.updateOne.update.$set.oldRoomKeys[0].E2EKey).to.equal(sub.E2EKey);
-			}
-		});
+		}
 
 		expect(models.Rooms.resetRoomKeyAndSetE2EEQueueByRoomId.getCall(0).args[0]).to.equal('1');
 		expect(models.Subscriptions.setE2EKeyByUserIdAndRoomId.getCall(0).args).to.deep.equal(['2', '1', '3']);
@@ -230,15 +216,15 @@ describe('resetRoomKey', () => {
 
 		models.Users.findOneById.resolves({ e2e: { private_key: 'a', public_key: 'b' } });
 		models.Rooms.findOneById.resolves({ e2eKeyId: '5' });
-		models.Subscriptions.find.returns(generateSubs());
+		models.Subscriptions.findWithGroupKeyByRoomId.returns(generateSubs());
 
 		models.Rooms.resetRoomKeyAndSetE2EEQueueByRoomId.resolves({ value: { e2eKeyId: '5' } });
 		models.Subscriptions.setE2EKeyByUserIdAndRoomId.resolves({ value: { e2eKeyId: '5' } });
 
 		await resetRoomKey('1', '2', '3', '4');
 
-		expect(models.Subscriptions.col.bulkWrite.callCount).to.equal(2);
-		expect(models.Subscriptions.col.bulkWrite.getCall(0).args[0]).to.have.lengthOf(100);
-		expect(models.Subscriptions.col.bulkWrite.getCall(1).args[0]).to.have.lengthOf(50);
+		expect(models.Subscriptions.resetGroupKeys.callCount).to.equal(2);
+		expect(models.Subscriptions.resetGroupKeys.getCall(0).args[0]).to.have.lengthOf(100);
+		expect(models.Subscriptions.resetGroupKeys.getCall(1).args[0]).to.have.lengthOf(50);
 	});
 });
