@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event';
 
 import ThreadMessage from './ThreadMessage';
 
+jest.mock('../../../../rocketchat.info', () => ({ Info: { version: 'test' } }));
+
 const message: IThreadMessage = {
 	ts: new Date('2021-10-27T00:00:00.000Z'),
 	u: {

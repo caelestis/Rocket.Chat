@@ -7,6 +7,8 @@ import type { ContextType } from 'react';
 
 import { useMessageBlockContextValue } from './useMessageBlockContextValue';
 
+jest.mock('../../../../rocketchat.info', () => ({ Info: { version: 'test' } }));
+
 const joinCall = jest.fn();
 const setPreferences = jest.fn();
 const dispatchOutgoing = jest.fn();

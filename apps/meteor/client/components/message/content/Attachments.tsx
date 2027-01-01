@@ -9,9 +9,10 @@ export type AttachmentsProps = {
 	source?: AudioAttachmentSource;
 	/** Prefixes nested attachments' collapse-state keys so they don't collide with the top-level ones. */
 	keyPrefix?: string;
+	quoteLink?: string;
 };
 
-const Attachments = ({ attachments, id, source, keyPrefix }: AttachmentsProps) => {
+const Attachments = ({ attachments, id, source, keyPrefix, quoteLink }: AttachmentsProps) => {
 	return (
 		<>
 			{attachments?.map((attachment, index) => {
@@ -19,7 +20,7 @@ const Attachments = ({ attachments, id, source, keyPrefix }: AttachmentsProps) =
 				// A message with several files carries one `fileId` per attachment; the message-level
 				// id only identifies the first file, which would send every click to the gallery of that one.
 				const ownId = 'fileId' in attachment && typeof attachment.fileId === 'string' ? attachment.fileId : id;
-				return <AttachmentsItem key={index} id={ownId} attachment={{ ...attachment }} source={source} path={path} />;
+				return <AttachmentsItem key={index} quoteLink={quoteLink} id={ownId} attachment={{ ...attachment }} source={source} path={path} />;
 			})}
 		</>
 	);

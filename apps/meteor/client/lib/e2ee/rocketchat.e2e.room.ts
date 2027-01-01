@@ -115,7 +115,7 @@ export class E2ERoom extends Emitter {
 		this.roomKeyId = room.e2eKeyId;
 
 		this.once('READY', async () => {
-			await this.decryptOldRoomKeys();
+			await this.refreshOldRoomKeys(Subscriptions.state.find((sub) => sub.rid === this.roomId)?.oldRoomKeys);
 			return this.decryptPendingMessages();
 		});
 		this.once('READY', () => this.decryptSubscription());
@@ -279,10 +279,12 @@ export class E2ERoom extends Emitter {
 		this.oldKeys = keys;
 	}
 
-	private readingOldRoomKeys: Promise<void> | undefined;
+	private checkedHistoryKeys: E2ERoom['oldKeys'];
+
+	private readingOldRoomKeys: { ids: Set<string>; done: Promise<void> } | undefined;
 
 	/** The messages left unread until the room receives the history key they were encrypted with, by key. */
-	private readonly awaitingHistoryKey = new Map<string, Set<IMessage['_id']>>();
+	private readonly awaitingHistoryKey = new Map<string, Map<IMessage['_id'], string>>();
 
 	private stopFollowingMessages: (() => void) | undefined;
 
@@ -292,16 +294,75 @@ export class E2ERoom extends Emitter {
 	 * encrypts the history of the room.
 	 */
 	async refreshOldRoomKeys(oldRoomKeys: ISubscription['oldRoomKeys']): Promise<void> {
+		const pending = this.readingOldRoomKeys;
 		const read = new Set(this.oldKeys?.map(({ e2eKeyId }) => e2eKeyId));
-
-		if (oldRoomKeys?.some(({ e2eKeyId }) => !read.has(e2eKeyId))) {
-			this.readingOldRoomKeys ??= this.decryptOldRoomKeys().finally(() => {
-				this.readingOldRoomKeys = undefined;
-			});
-			await this.readingOldRoomKeys;
+		if (pending) {
+			await pending.done;
+			if (oldRoomKeys?.some(({ e2eKeyId }) => !pending.ids.has(e2eKeyId))) {
+				return this.refreshOldRoomKeys(oldRoomKeys);
+			}
+		} else if (oldRoomKeys?.some(({ e2eKeyId }) => !read.has(e2eKeyId))) {
+			this.readingOldRoomKeys = {
+				ids: new Set(oldRoomKeys.map(({ e2eKeyId }) => e2eKeyId)),
+				done: this.decryptOldRoomKeys().finally(() => {
+					this.readingOldRoomKeys = undefined;
+				}),
+			};
+			await this.readingOldRoomKeys.done;
 		}
 
 		await this.readMessagesAwaitingHistoryKey();
+
+		if (this.isReady() && this.hasSessionKey() && this.oldKeys && this.checkedHistoryKeys !== this.oldKeys) {
+			this.checkedHistoryKeys = this.oldKeys;
+			if (this.oldKeys.some(({ E2EKey, e2eKeyId }) => E2EKey && isE2EHistoryKeyId(e2eKeyId))) {
+				void this.shareMissingHistoryKeys().catch((err) => {
+					this.checkedHistoryKeys = undefined;
+					log.span('shareMissingHistoryKeys').error('Could not share missing history keys', err);
+				});
+			}
+		}
+	}
+
+	/** The member who created the current room key may have missed an earlier history run. */
+	async shareMissingHistoryKeys(): Promise<void> {
+		const rid = this.roomId;
+		let after: string | undefined;
+		let exported: Awaited<ReturnType<E2ERoom['exportOldRoomKeys']>>;
+		do {
+			const { users, next } = await sdk.rest.get('/v1/e2e.historyKeyRecipients', { rid, ...(after && { after }) });
+			if (!users.length) {
+				return;
+			}
+
+			if (!exported) {
+				const sub = Subscriptions.state.find((record) => record.rid === rid);
+				exported = await this.exportOldRoomKeys(sub?.oldRoomKeys?.filter(({ e2eKeyId }) => isE2EHistoryKeyId(e2eKeyId)));
+				if (!exported?.length) {
+					return;
+				}
+			}
+
+			for (const { _id: uid, publicKey, missing } of users) {
+				const ids = new Set(missing);
+				const keys = await this.encryptOldKeysForParticipant(
+					publicKey,
+					exported.filter(({ e2eKeyId }) => ids.has(e2eKeyId)),
+				);
+				if (!keys?.length) {
+					continue;
+				}
+				for (let offset = 0; offset < keys.length; offset += 50) {
+					await sdk.rest.post('/v1/e2e.provideHistoryKeys', {
+						rid,
+						uid,
+						publicKey,
+						keys: keys.slice(offset, offset + 50).map(({ e2eKeyId, E2EKey }) => ({ e2eKeyId, E2EKey })),
+					});
+				}
+			}
+			after = next;
+		} while (after);
 	}
 
 	/** Whether the room took in the old key, including one the member could not open. */
@@ -319,7 +380,9 @@ export class E2ERoom extends Emitter {
 			return false;
 		}
 
-		this.awaitingHistoryKey.set(content.kid, (this.awaitingHistoryKey.get(content.kid) ?? new Set()).add(messageId));
+		const versions = this.awaitingHistoryKey.get(content.kid) ?? new Map<string, string>();
+		versions.set(messageId, content.iv);
+		this.awaitingHistoryKey.set(content.kid, versions);
 		return true;
 	}
 
@@ -329,9 +392,15 @@ export class E2ERoom extends Emitter {
 				continue;
 			}
 
-			for (const _id of messageIds) {
+			for (const [_id, iv] of messageIds) {
 				const waiting = Messages.state.get(_id);
-				if (!waiting) {
+				if (!waiting || waiting.rid !== this.roomId) {
+					continue;
+				}
+
+				// The store may still hold the previous version of this very message.
+				const content = isE2EEPinnedMessage(waiting) ? waiting.attachments[0]?.content : waiting.content;
+				if (content?.algorithm !== 'rc.v2.aes-sha2' || content.kid !== keyId || content.iv !== iv) {
 					continue;
 				}
 
@@ -574,7 +643,7 @@ export class E2ERoom extends Emitter {
 			}
 			throw error;
 		}
-		const myKey = await this.encryptGroupKeyForParticipant(e2e.publicKey!);
+		const myKey = await this.encryptGroupKeyForParticipant(e2e.publicKey);
 		if (myKey) {
 			await sdk.rest.post('/v1/e2e.updateGroupKey', {
 				rid: this.roomId,
@@ -633,9 +702,7 @@ export class E2ERoom extends Emitter {
 		try {
 			const mySub = Subscriptions.state.find((record) => record.rid === this.roomId);
 			const decryptedOldGroupKeys = await this.exportOldRoomKeys(mySub?.oldRoomKeys);
-			const users = (await sdk.rest.get('/v1/e2e.getUsersOfRoomWithoutKey', { rid: this.roomId })).users.filter(
-				(user) => user?.e2e?.public_key,
-			);
+			const { users } = await sdk.rest.get('/v1/e2e.getUsersOfRoomWithoutKey', { rid: this.roomId });
 
 			if (!users.length) {
 				span.info('No users to encrypt the key for');
@@ -651,13 +718,17 @@ export class E2ERoom extends Emitter {
 				}[]
 			> = { [this.roomId]: [] };
 			for (const user of users) {
-				const encryptedGroupKey = await this.encryptGroupKeyForParticipant(user.e2e!.public_key);
+				const publicKey = user?.e2e?.public_key;
+				if (!publicKey) {
+					continue;
+				}
+				const encryptedGroupKey = await this.encryptGroupKeyForParticipant(publicKey);
 				if (!encryptedGroupKey) {
 					span.warn(`Could not encrypt group key for user ${user._id}`);
 					return;
 				}
 				if (decryptedOldGroupKeys) {
-					const oldKeys = await this.encryptOldKeysForParticipant(user.e2e!.public_key, decryptedOldGroupKeys);
+					const oldKeys = await this.encryptOldKeysForParticipant(publicKey, decryptedOldGroupKeys);
 					if (oldKeys) {
 						usersSuggestedGroupKeys[this.roomId].push({ _id: user._id, key: encryptedGroupKey, oldKeys });
 						continue;
@@ -666,7 +737,9 @@ export class E2ERoom extends Emitter {
 				usersSuggestedGroupKeys[this.roomId].push({ _id: user._id, key: encryptedGroupKey, oldKeys: undefined });
 			}
 
-			await sdk.rest.post('/v1/e2e.provideUsersSuggestedGroupKeys', { usersSuggestedGroupKeys });
+			if (usersSuggestedGroupKeys[this.roomId].length) {
+				await sdk.rest.post('/v1/e2e.provideUsersSuggestedGroupKeys', { usersSuggestedGroupKeys });
+			}
 		} catch (error) {
 			return span.set('error', error).error('Error getting room users');
 		}
@@ -704,8 +777,11 @@ export class E2ERoom extends Emitter {
 		}
 	}
 
-	async encryptGroupKeyForParticipant(publicKey: string) {
+	async encryptGroupKeyForParticipant(publicKey: string | undefined) {
 		const span = log.span('encryptGroupKeyForParticipant');
+		if (!publicKey || !this.sessionKeyExportedString) {
+			return span.error('Missing participant or session key');
+		}
 		let userKey;
 		try {
 			userKey = await Rsa.importPublicKey(JSON.parse(publicKey));
@@ -715,7 +791,7 @@ export class E2ERoom extends Emitter {
 
 		// Encrypt session key for this user with his/her public key
 		try {
-			const encryptedUserKey = await Rsa.encrypt(userKey, Binary.decode(this.sessionKeyExportedString!));
+			const encryptedUserKey = await Rsa.encrypt(userKey, Binary.decode(this.sessionKeyExportedString));
 			const encryptedUserKeyToString = PrefixedBase64.encode([this.keyID, encryptedUserKey]);
 			span.info('Group key encrypted for participant');
 			return encryptedUserKeyToString;
@@ -820,6 +896,23 @@ export class E2ERoom extends Emitter {
 
 		const content = await this.decrypt(message.content);
 		Object.assign(message, content);
+
+		// The encrypted text of an earlier run still carries the original id after a file-only repair.
+		for (const placeholder of attachments ?? []) {
+			if (!isFileAttachment(placeholder) || !placeholder.historySourceId) {
+				continue;
+			}
+			const sourceId = placeholder.historySourceId;
+			const original = message.attachments?.find(
+				(item) => isFileAttachment(item) && (item.fileId === sourceId || item.title_link?.includes(`/file-upload/${sourceId}/`)),
+			);
+			if (original && isFileAttachment(original)) {
+				original.historySourceId = sourceId;
+				original.fileId = placeholder.fileId;
+			} else if (!message.attachments?.includes(placeholder)) {
+				(message.attachments ??= []).push(placeholder);
+			}
+		}
 
 		// If the encrypted message had deleted files and the decrypted message has files, compare both lists to remove from the final result any file that was flagged as deleted
 		if (!deletedAttachments.length || !message.attachments?.length || !content.attachments?.length) {

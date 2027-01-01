@@ -9,7 +9,7 @@ import { sdk } from '../SDKClient';
 
 jest.mock('./crypto/aes');
 jest.mock('../../../client/lib/SDKClient', () => ({
-	sdk: { rest: { post: jest.fn() } },
+	sdk: { rest: { get: jest.fn(), post: jest.fn() } },
 }));
 jest.mock('../../../rocketchat.info', () => ({
 	Info: { version: '8.7.0' },
@@ -105,6 +105,37 @@ describe('E2ERoom.decryptSubscription', () => {
 	});
 });
 
+describe('E2ERoom.shareMissingHistoryKeys', () => {
+	afterEach(() => {
+		Subscriptions.state.remove(() => true);
+		jest.restoreAllMocks();
+	});
+
+	it('sends only missing history keys and leaves the current key alone', async () => {
+		const room = makeRoom();
+		const oldRoomKeys = ['group-1', 'history-1', 'history-2'].map((e2eKeyId) => ({ e2eKeyId, ts: new Date(), E2EKey: 'wrapped' }));
+		Subscriptions.state.remove(() => true);
+		Subscriptions.state.store(createFakeSubscription({ _id: 'sub', rid: room.roomId, oldRoomKeys }));
+		(sdk.rest.get as jest.Mock)
+			.mockResolvedValueOnce({ users: [{ _id: 'bob', publicKey: 'public', missing: ['history-2'] }], next: 'bob' })
+			.mockResolvedValueOnce({ users: [] });
+		const post = (sdk.rest.post as jest.Mock).mockClear().mockResolvedValue({ added: 1 });
+		const unwrap = jest.spyOn(room, 'exportOldRoomKeys').mockResolvedValue(oldRoomKeys.slice(1));
+		const wrap = jest.spyOn(room, 'encryptOldKeysForParticipant').mockResolvedValue([{ ...oldRoomKeys[2], E2EKey: 'for-bob' }]);
+		await room.shareMissingHistoryKeys();
+		expect(unwrap).toHaveBeenCalledWith(oldRoomKeys.slice(1));
+		expect(wrap).toHaveBeenCalledWith('public', [oldRoomKeys[2]]);
+		expect(post).toHaveBeenCalledTimes(1);
+		expect(post).toHaveBeenCalledWith('/v1/e2e.provideHistoryKeys', {
+			rid: room.roomId,
+			uid: 'bob',
+			publicKey: 'public',
+			keys: [{ e2eKeyId: 'history-2', E2EKey: 'for-bob' }],
+		});
+		expect(sdk.rest.get).toHaveBeenLastCalledWith('/v1/e2e.historyKeyRecipients', { rid: room.roomId, after: 'bob' });
+	});
+});
+
 describe('E2ERoom.refreshOldRoomKeys', () => {
 	const oldKey = (e2eKeyId: string) => ({ e2eKeyId, ts: new Date(0), E2EKey: `wrapped-${e2eKeyId}` });
 
@@ -143,6 +174,27 @@ describe('E2ERoom.refreshOldRoomKeys', () => {
 		await Promise.all([e2eRoom.refreshOldRoomKeys([oldKey('history-1')]), e2eRoom.refreshOldRoomKeys([oldKey('history-1')])]);
 
 		expect(decryptOldRoomKeys).toHaveBeenCalledTimes(1);
+	});
+
+	it('reads the newest subscription when a second key arrives during the first read', async () => {
+		const room = makeRoom();
+		const first = oldKey('history-1');
+		const second = oldKey('history-2');
+		Subscriptions.state.remove(() => true);
+		const sub = createFakeSubscription({ _id: 'history-sub', rid: room.roomId, oldRoomKeys: [first] });
+		Subscriptions.state.store(sub);
+		const gate = Promise.withResolvers<void>();
+		jest.spyOn(room, 'decryptSessionKey').mockImplementation(async () => {
+			await gate.promise;
+			return {} as Aes.Key;
+		});
+		const reading = room.refreshOldRoomKeys([first]);
+		Subscriptions.state.store({ ...sub, oldRoomKeys: [first, second] });
+		const updated = room.refreshOldRoomKeys([first, second]);
+		gate.resolve();
+		await Promise.all([reading, updated]);
+		expect(room.oldKeys?.map(({ e2eKeyId }) => e2eKeyId)).toEqual(['history-1', 'history-2']);
+		Subscriptions.state.remove(() => true);
 	});
 });
 
@@ -242,6 +294,21 @@ describe('E2ERoom, messages the server encrypted under a history key', () => {
 		Messages.state.store(waiting);
 		await settled();
 
+		expect(Messages.state.get(message._id)).toMatchObject({ msg: 'old text', e2e: 'done' });
+	});
+
+	it('waits for the incoming version when the store still contains an older copy of the same message', async () => {
+		const { e2eRoom, decrypt } = makeRoomAboutToReceive('history-1');
+		const message = historyMessage('history-1');
+		Messages.state.store(createFakeMessage({ _id: message._id, rid: message.rid, msg: 'older plaintext' }));
+		const waiting = await e2eRoom.decryptMessage(message);
+		await e2eRoom.refreshOldRoomKeys([oldKey('history-1')]);
+		Messages.state.store({ ...message, content: { ...content('history-1'), iv: 'different version' } });
+		await settled();
+		expect(decrypt).not.toHaveBeenCalled();
+
+		Messages.state.store(waiting);
+		await settled();
 		expect(Messages.state.get(message._id)).toMatchObject({ msg: 'old text', e2e: 'done' });
 	});
 

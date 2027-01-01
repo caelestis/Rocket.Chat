@@ -7,6 +7,8 @@ import RoomMessage from './RoomMessage';
 import { selectedMessageStore } from '../../../views/room/providers/SelectedMessagesProvider';
 import { MessageListContext, messageListContextDefaultValue } from '../list/MessageListContext';
 
+jest.mock('../../../../rocketchat.info', () => ({ Info: { version: 'test' } }));
+
 const message: IMessage = {
 	ts: new Date('2021-10-27T00:00:00.000Z'),
 	u: {

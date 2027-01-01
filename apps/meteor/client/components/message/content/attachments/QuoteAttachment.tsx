@@ -69,6 +69,7 @@ export const QuoteAttachment = ({ attachment, source, path }: QuoteAttachmentPro
 								id={attachment.attachments[0]?.title_link}
 								source={source && { rid: source.rid, mid: source.mid, name: attachment.author_name }}
 								keyPrefix={path}
+								quoteLink={attachment.message_link}
 							/>
 						</AttachmentInner>
 					)}
