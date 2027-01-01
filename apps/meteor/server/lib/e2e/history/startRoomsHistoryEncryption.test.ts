@@ -5,19 +5,22 @@ import { expect } from 'chai';
 import proxyquire from 'proxyquire';
 import sinon from 'sinon';
 
-const Rooms = { findByIds: sinon.stub() };
-const Subscriptions = { countActiveUsersWithPublicE2EKeyByRoomIds: sinon.stub() };
-const E2EHistoryEncryptions = { startByRoomId: sinon.stub() };
-const settingsGet = sinon.stub();
-const saveRoomEncrypted = sinon.stub();
-const notifyOnRoomChangedById = sinon.stub();
-const queueHistoryEncryption = sinon.stub();
+const sandbox = sinon.createSandbox();
+
+const Rooms = { findByIds: sandbox.stub() };
+const Messages = { countHistoryFilesByRoomIds: sandbox.stub() };
+const Subscriptions = { countActiveUsersWithPublicE2EKeyByRoomIds: sandbox.stub() };
+const E2EHistoryEncryptions = { startByRoomId: sandbox.stub() };
+const settingsGet = sandbox.stub();
+const saveRoomEncrypted = sandbox.stub();
+const notifyOnRoomChangedById = sandbox.stub();
+const queueHistoryEncryption = sandbox.stub();
 
 const encryptionCandidates = proxyquire.noCallThru().load('../encryptionCandidates', {
 	'../../settings': { settings: { get: settingsGet } },
 });
 
-const { startRoomsHistoryEncryption } = proxyquire.noCallThru().load('./startRoomsHistoryEncryption', {
+const { startRoomsHistoryEncryption, countRoomsHistoryFiles } = proxyquire.noCallThru().load('./startRoomsHistoryEncryption', {
 	'./historyEncryptionQueue': { queueHistoryEncryption },
 	'../../notifyListener': { notifyOnRoomChangedById },
 	'../../rooms/settings/saveRoomEncrypted': { saveRoomEncrypted },
@@ -34,14 +37,29 @@ const withRooms = (rooms: Record<string, unknown>[]) => {
 describe('startRoomsHistoryEncryption', () => {
 	before(() => {
 		mockModel('Rooms', Rooms);
+		mockModel('Messages', Messages);
 		mockModel('Subscriptions', Subscriptions);
 		mockModel('E2EHistoryEncryptions', E2EHistoryEncryptions);
 	});
 
 	beforeEach(() => {
-		sinon.reset();
+		sandbox.reset();
 		settingsGet.callsFake((key: string) => key === 'E2E_Enable');
+		saveRoomEncrypted.resolves({ modifiedCount: 1 });
 		E2EHistoryEncryptions.startByRoomId.resolves(true);
+	});
+
+	it('only counts files for eligible rooms, without enabling or starting them', async () => {
+		withRooms([
+			{ _id: 'p', t: 'p' },
+			{ _id: 'public', t: 'c' },
+			{ _id: 'none', t: 'd', keys: 0 },
+		]);
+		Messages.countHistoryFilesByRoomIds.resolves({ messages: 5, files: 3 });
+		expect(await countRoomsHistoryFiles(['p', 'p', 'public', 'none'])).to.equal(3);
+		expect(Messages.countHistoryFilesByRoomIds.calledOnceWithExactly(['p'])).to.be.true;
+		expect(saveRoomEncrypted.called).to.be.false;
+		expect(queueHistoryEncryption.called).to.be.false;
 	});
 
 	it('lines up an encrypted room in the name of the administrator who asked', async () => {
@@ -55,6 +73,8 @@ describe('startRoomsHistoryEncryption', () => {
 
 		const [run, lostBefore] = E2EHistoryEncryptions.startByRoomId.firstCall.args;
 		expect(run).to.include({ _id: 'r1', status: 'queued', total: 0, encrypted: 0, encryptedFiles: 0, skippedFiles: 0, recipients: 0 });
+		expect(run.runId).to.be.a('string').and.to.not.be.empty;
+		expect(queueHistoryEncryption.calledOnceWithExactly('r1', run.runId)).to.be.true;
 		expect(run.startedBy).to.deep.equal({ _id: 'admin', username: 'root' });
 		expect(run.aliveAt.getTime() - lostBefore.getTime()).to.equal(2 * 60 * 1000);
 	});
@@ -94,7 +114,7 @@ describe('startRoomsHistoryEncryption', () => {
 				{ rid: 'busy', reason: 'already-running' },
 			],
 		});
-		expect(queueHistoryEncryption.args).to.deep.equal([['ok']]);
+		expect(queueHistoryEncryption.calledOnceWith('ok', sinon.match.string)).to.be.true;
 		expect(saveRoomEncrypted.args).to.deep.equal([['ok', true, admin]]);
 	});
 

@@ -6,10 +6,12 @@ import sinon from 'sinon';
 
 import { listRoomsHistoryEncryption } from './listRoomsHistoryEncryption';
 
-const Rooms = { findPaginatedEncryptedByTypesAndNameContaining: sinon.stub() };
-const Subscriptions = { countActiveUsersWithPublicE2EKeyByRoomIds: sinon.stub() };
-const Messages = { hasPlaintextHistoryByRoomId: sinon.stub() };
-const E2EHistoryEncryptions = { findByRoomIds: sinon.stub() };
+const sandbox = sinon.createSandbox();
+
+const Rooms = { findPaginatedEncryptedByTypesAndNameContaining: sandbox.stub() };
+const Subscriptions = { countActiveUsersWithPublicE2EKeyByRoomIds: sandbox.stub() };
+const Messages = { hasPlaintextHistoryByRoomId: sandbox.stub(), findVisibleByIds: sandbox.stub() };
+const E2EHistoryEncryptions = { findByRoomIds: sandbox.stub() };
 
 const page = (rooms: Record<string, unknown>[], total = rooms.length) =>
 	Rooms.findPaginatedEncryptedByTypesAndNameContaining.returns({
@@ -24,6 +26,7 @@ const list = (extra = {}) =>
 
 const run = (extra: Record<string, unknown>) => ({
 	_updatedAt: new Date(),
+	runId: 'private-run-id',
 	startedAt: new Date(1000),
 	startedBy: { _id: 'admin', username: 'root' },
 	aliveAt: new Date(),
@@ -44,7 +47,7 @@ describe('listRoomsHistoryEncryption', () => {
 	});
 
 	beforeEach(() => {
-		sinon.reset();
+		sandbox.reset();
 		Subscriptions.countActiveUsersWithPublicE2EKeyByRoomIds.resolves([]);
 		Messages.hasPlaintextHistoryByRoomId.resolves(false);
 		E2EHistoryEncryptions.findByRoomIds.returns({ toArray: async () => [] });
@@ -91,6 +94,20 @@ describe('listRoomsHistoryEncryption', () => {
 		});
 		expect(rooms[1]).to.deep.include({ _id: 'r2', hasPlaintextHistory: false, membersWithKeys: 2 });
 		expect(rooms[1]).to.not.have.property('history');
+	});
+
+	it('offers a repair for a stale room preview without returning the cached message', async () => {
+		page([
+			{ _id: 'stale', t: 'p', lastMessage: { _id: 'm1', msg: 'previously cached' } },
+			{ _id: 'reply', t: 'p', lastMessage: { _id: 'm2', t: 'e2e', tmid: 'parent' } },
+			{ _id: 'shown', t: 'p', lastMessage: { _id: 'm3', t: 'e2e', tmid: 'parent', tshow: true } },
+		]);
+		Messages.findVisibleByIds.returns({ toArray: async () => [{ _id: 'm1', t: 'e2e' }] });
+		const { rooms } = await list();
+		expect(rooms[0]).to.include({ hasPlaintextHistory: true, needsPreviewRefresh: true });
+		expect(rooms[0]).not.to.have.property('lastMessage');
+		expect(rooms[1]).to.include({ hasPlaintextHistory: false, needsPreviewRefresh: true });
+		expect(rooms[2]).not.to.have.property('needsPreviewRefresh');
 	});
 
 	it('shows a run that gave no sign of life for too long as interrupted', async () => {

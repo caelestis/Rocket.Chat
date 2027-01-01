@@ -38,6 +38,18 @@ describe('isEncryptableHistoryMessage', () => {
 		expect(isEncryptableHistoryMessage(message({}))).to.be.false;
 	});
 
+	it('keeps the only file of a legacy message even with an empty files array', async () => {
+		const file = { _id: 'old1', name: 'notes.txt', type: 'text/plain', size: 15, format: 'TXT' };
+		for (const files of [undefined, []]) {
+			const legacy = message({ file, files });
+			expect(isEncryptableHistoryMessage(legacy)).to.be.true;
+			const copy = reencrypted();
+			const change = await toEncryptedMessage(legacy, { reencrypted: [copy], removedFileIds: [], encrypt });
+			expect(change.files).to.deep.equal([copy.stored]);
+			expect(opened(change.content)).to.have.nested.property('attachments[0].fileId', copy.stored._id);
+		}
+	});
+
 	it('leaves alone an interactive message, whose blocks no client can read from encrypted content', () => {
 		expect(isEncryptableHistoryMessage(message({ msg: 'pick one', blocks: [{ type: 'divider' }] as IMessage['blocks'] }))).to.be.false;
 	});

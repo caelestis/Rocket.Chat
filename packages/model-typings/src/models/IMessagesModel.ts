@@ -182,8 +182,10 @@ export interface IMessagesModel extends IBaseModel<IMessage> {
 		showThreadMessages?: boolean,
 	): FindCursor<DocumentWithProjection<T, O>>;
 	findDiscussionRoomIdsContainingTypes(types: MessageTypesValues[]): Promise<IRoom['_id'][]>;
+	countHistoryFilesByRoomIds(rids: string[]): Promise<{ messages: number; files: number }>;
 	countPlaintextHistoryByRoomId(rid: IRoom['_id']): Promise<number>;
 	hasPlaintextHistoryByRoomId(rid: IRoom['_id']): Promise<boolean>;
+	clearRemovedHistoryByRoomId(rid: IRoom['_id']): Promise<Document | UpdateResult>;
 	/**
 	 * `from` resumes a reading sorted by `ts`: it starts at that time and leaves out the messages
 	 * of that very time the caller already has.
@@ -197,6 +199,12 @@ export interface IMessagesModel extends IBaseModel<IMessage> {
 		_id: IMessage['_id'],
 		readAt: IMessage['_updatedAt'],
 		encrypted: { content: NonNullable<IMessage['content']>; attachments?: MessageAttachment[]; files?: NonNullable<IMessage['files']> },
+	): Promise<UpdateResult>;
+	setEncryptedHistoryFilesById(
+		_id: IMessage['_id'],
+		readAt: IMessage['_updatedAt'],
+		files: NonNullable<IMessage['files']>,
+		attachments: MessageAttachment[],
 	): Promise<UpdateResult>;
 	setEncryptedPinNoticeById(_id: IMessage['_id'], readAt: IMessage['_updatedAt'], attachments: MessageAttachment[]): Promise<UpdateResult>;
 	findLatestOfTypeByRoomIds(

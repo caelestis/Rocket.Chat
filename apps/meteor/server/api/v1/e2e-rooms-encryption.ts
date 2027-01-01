@@ -6,12 +6,13 @@ import {
 	validateUnauthorizedErrorResponse,
 } from '@rocket.chat/rest-typings';
 
+import type { E2eHistoryEndpoints } from './e2e-history';
 import { ADMINISTERED_ROOM_TYPES } from '../../lib/e2e/administeredRoomTypes';
 import { enableRoomsEncryption } from '../../lib/e2e/enableRoomsEncryption';
 import type { EnableRoomsEncryptionResult } from '../../lib/e2e/enableRoomsEncryption';
 import { listRoomsHistoryEncryption } from '../../lib/e2e/history/listRoomsHistoryEncryption';
 import type { EncryptedRoom, EncryptedRoomSortField } from '../../lib/e2e/history/listRoomsHistoryEncryption';
-import { startRoomsHistoryEncryption } from '../../lib/e2e/history/startRoomsHistoryEncryption';
+import { countRoomsHistoryFiles, startRoomsHistoryEncryption } from '../../lib/e2e/history/startRoomsHistoryEncryption';
 import type { StartRoomsHistoryEncryptionResult } from '../../lib/e2e/history/startRoomsHistoryEncryption';
 import { listUnencryptedRooms } from '../../lib/e2e/listUnencryptedRooms';
 import type { UnencryptedRoom, UnencryptedRoomSortField, UnencryptedRoomType } from '../../lib/e2e/listUnencryptedRooms';
@@ -167,6 +168,26 @@ const e2eRoomsEncryptionEndpoints = API.v1
 		},
 	)
 	.post(
+		'e2e.countHistoryFiles',
+		{
+			authRequired: true,
+			permissionsRequired: ['force-room-e2e-encryption'],
+			body: roomIdsBody,
+			response: {
+				200: ajv.compile<{ files: number }>({
+					type: 'object',
+					properties: { files: { type: 'number' }, success: { type: 'boolean', enum: [true] } },
+					required: ['files', 'success'],
+					additionalProperties: false,
+				}),
+				...errorResponses,
+			},
+		},
+		async function action() {
+			return API.v1.success({ files: await countRoomsHistoryFiles(this.bodyParams.rids) });
+		},
+	)
+	.post(
 		'e2e.encryptRoomsHistory',
 		{
 			authRequired: true,
@@ -194,5 +215,5 @@ const e2eRoomsEncryptionEndpoints = API.v1
 export type E2eRoomsEncryptionEndpoints = ExtractRoutesFromAPI<typeof e2eRoomsEncryptionEndpoints>;
 
 declare module '@rocket.chat/rest-typings' {
-	interface Endpoints extends E2eRoomsEncryptionEndpoints {}
+	interface Endpoints extends E2eRoomsEncryptionEndpoints, E2eHistoryEndpoints {}
 }

@@ -6,9 +6,11 @@ import sinon from 'sinon';
 
 import { listUnencryptedRooms } from './listUnencryptedRooms';
 
-const Rooms = { findPaginatedUnencryptedByTypesAndNameContaining: sinon.stub() };
-const Subscriptions = { countActiveUsersWithPublicE2EKeyByRoomIds: sinon.stub() };
-const Messages = { findLatestOfTypeByRoomIds: sinon.stub() };
+const sandbox = sinon.createSandbox();
+
+const Rooms = { findPaginatedUnencryptedByTypesAndNameContaining: sandbox.stub() };
+const Subscriptions = { countActiveUsersWithPublicE2EKeyByRoomIds: sandbox.stub() };
+const Messages = { findLatestOfTypeByRoomIds: sandbox.stub() };
 
 const page = (rooms: Record<string, unknown>[], total = rooms.length) =>
 	Rooms.findPaginatedUnencryptedByTypesAndNameContaining.returns({
@@ -26,7 +28,7 @@ describe('listUnencryptedRooms', () => {
 	});
 
 	beforeEach(() => {
-		sinon.reset();
+		sandbox.reset();
 		Subscriptions.countActiveUsersWithPublicE2EKeyByRoomIds.resolves([]);
 		Messages.findLatestOfTypeByRoomIds.resolves([]);
 	});

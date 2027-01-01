@@ -13,6 +13,7 @@ export class UploadsRaw extends BaseUploadModelRaw implements IUploadsModel {
 		return [
 			...super.modelIndexes(),
 			{ key: { uploadedAt: -1 } },
+			{ key: { historySourceId: 1 }, sparse: true },
 			{ key: { rid: 1, _hidden: 1, typeGroup: 1 } },
 			{ key: { 'federation.mediaId': 1, 'federation.serverName': 1 }, unique: true, sparse: true },
 		];
@@ -93,8 +94,20 @@ export class UploadsRaw extends BaseUploadModelRaw implements IUploadsModel {
 		return this.find<T, O>({ rid, replacesFileIds: { $exists: true } }, options);
 	}
 
+	findHistoryCopiesBySourceIds(ids: string[]): FindCursor<IUpload> {
+		return this.find({
+			historySourceId: { $in: ids },
+			_hidden: { $ne: true },
+			expiresAt: { $exists: false },
+			replacesFileIds: { $exists: false },
+		});
+	}
+
 	unsetReplacesFileIdsById(_id: IUpload['_id']): Promise<UpdateResult> {
-		return this.updateOne({ _id }, { $unset: { replacesFileIds: 1 } });
+		return this.updateOne({ _id, 'replacesFileIds.0': { $exists: true } }, [
+			{ $set: { historySourceId: { $arrayElemAt: ['$replacesFileIds', 0] } } },
+			{ $unset: 'replacesFileIds' },
+		]);
 	}
 
 	setUploadedAtById(_id: IUpload['_id'], uploadedAt: Date): Promise<UpdateResult> {

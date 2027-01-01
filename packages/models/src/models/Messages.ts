@@ -33,6 +33,11 @@ import type {
 import { BaseRaw } from './BaseRaw';
 import { readSecondaryPreferred } from '../readSecondaryPreferred';
 
+const removedMessageFields = { md: 1, html: 1, tokens: 1, translations: 1, translationProvider: 1, file: 1, files: 1 } as const;
+
+// Old runs with file encryption off removed all placeholders. MongoDB matches that missing field with null.
+const historyFilesWithoutPlaceholders: Document = { t: 'e2e', attachments: null };
+
 export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 	constructor(db: Db, trash?: Collection<RocketChatRecordDeleted<IMessage>>) {
 		super(db, 'message', trash);
@@ -52,6 +57,13 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 			// (default `{ msg: 'text' }` vs. room-scoped `{ rid: 1, msg: 'text' }`).
 			{ key: { 'file._id': 1 }, sparse: true },
 			{ key: { 'files._id': 1 }, sparse: true },
+			{
+				key: { 'rid': 1, 'content.kid': 1 },
+				partialFilterExpression: {
+					...historyFilesWithoutPlaceholders,
+					$or: [{ 'file._id': { $exists: true } }, { 'files.0._id': { $exists: true } }],
+				},
+			},
 			{ key: { 'mentions.username': 1 }, sparse: true },
 			{ key: { pinned: 1 }, sparse: true },
 			{ key: { location: '2dsphere' } },
@@ -824,26 +836,74 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 	 * What a room still stores in the clear and an encrypted message can hold: messages people
 	 * sent, and the copies of pinned text. Interactive messages are left out, their blocks cannot be encrypted.
 	 */
-	private plaintextHistoryQuery(rid: IRoom['_id']): Filter<IMessage> {
+	private plaintextHistoryQuery(roomIds: IRoom['_id'] | IRoom['_id'][]): Filter<IMessage> {
+		const rid = Array.isArray(roomIds) ? { $in: roomIds } : roomIds;
+		const mixed = { rid, ...historyFilesWithoutPlaceholders, 'content.algorithm': 'rc.v2.aes-sha2', 'content.kid': /^history-/ };
+		// Each alternative needs its own room constraint so MongoDB can use the partial index for old file messages.
 		return {
-			rid,
 			$or: [
 				{
+					rid,
 					't': { $exists: false },
 					'blocks.0': { $exists: false },
-					'$or': [{ msg: { $type: 'string', $ne: '' } }, { 'attachments.0': { $exists: true } }, { 'files.0': { $exists: true } }],
+					'$or': [
+						{ msg: { $type: 'string', $ne: '' } },
+						{ 'attachments.0': { $exists: true } },
+						{ 'files.0': { $exists: true } },
+						{ 'file._id': { $exists: true } },
+					],
 				},
-				{ 't': 'message_pinned', 'attachments.0': { $exists: true } },
+				{ rid, 't': 'message_pinned', 'attachments.0': { $exists: true } },
+				{ ...mixed, 'file._id': { $exists: true } },
+				{ ...mixed, 'files.0._id': { $exists: true } },
 			],
 		};
+	}
+
+	async countHistoryFilesByRoomIds(rids: string[]): Promise<{ messages: number; files: number }> {
+		const counts = await this.col
+			.aggregate<{ messages: number; files: number }>([
+				{
+					$match: {
+						$and: [
+							this.plaintextHistoryQuery(rids),
+							{ t: { $ne: 'message_pinned' }, $or: [{ 'file._id': { $exists: true } }, { 'files.0._id': { $exists: true } }] },
+						],
+					},
+				},
+				{ $project: { refs: { $cond: [{ $gt: [{ $size: { $ifNull: ['$files', []] } }, 0] }, '$files', ['$file']] } } },
+				{
+					$facet: {
+						messages: [{ $count: 'n' }],
+						files: [
+							{ $unwind: '$refs' },
+							{ $match: { 'refs.typeGroup': { $ne: 'thumb' }, 'refs._id': { $exists: true } } },
+							{ $group: { _id: '$refs._id' } },
+							{ $count: 'n' },
+						],
+					},
+				},
+				{ $project: { messages: { $ifNull: [{ $first: '$messages.n' }, 0] }, files: { $ifNull: [{ $first: '$files.n' }, 0] } } },
+			])
+			.next();
+		return counts ?? { messages: 0, files: 0 };
 	}
 
 	countPlaintextHistoryByRoomId(rid: IRoom['_id']): Promise<number> {
 		return this.countDocuments(this.plaintextHistoryQuery(rid));
 	}
 
+	private removedHistoryQuery(rid: IRoom['_id']): Filter<IMessage> {
+		return { rid, t: 'rm', $or: Object.keys(removedMessageFields).map((field) => ({ [field]: { $exists: true } })) };
+	}
+
+	clearRemovedHistoryByRoomId(rid: IRoom['_id']): Promise<Document | UpdateResult> {
+		return this.updateMany(this.removedHistoryQuery(rid), { $unset: removedMessageFields });
+	}
+
 	async hasPlaintextHistoryByRoomId(rid: IRoom['_id']): Promise<boolean> {
-		return (await this.findOne(this.plaintextHistoryQuery(rid), { projection: { _id: 1 } })) !== null;
+		const query = { $or: [this.plaintextHistoryQuery(rid), this.removedHistoryQuery(rid)] };
+		return (await this.findOne(query, { projection: { _id: 1 } })) !== null;
 	}
 
 	findPlaintextHistoryByRoomId<T extends Document = IMessage, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
@@ -889,6 +949,18 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 					...(!attachments && { attachments: 1 }),
 				},
 			},
+		);
+	}
+
+	setEncryptedHistoryFilesById(
+		_id: IMessage['_id'],
+		readAt: IMessage['_updatedAt'],
+		files: NonNullable<IMessage['files']>,
+		attachments: MessageAttachment[],
+	): Promise<UpdateResult> {
+		return this.updateOne(
+			{ _id, _updatedAt: readAt, ...historyFilesWithoutPlaceholders },
+			{ $set: { file: files[0], files, attachments } },
 		);
 	}
 
@@ -1178,7 +1250,7 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 		const query: Filter<IMessage> = {
 			rid,
 			_hidden: { $ne: true },
-			$or: [{ t: 'e2e' }, { t: { $exists: false }, tmid: { $exists: false } }, { t: { $exists: false }, tshow: true }],
+			$and: [{ $or: [{ t: 'e2e' }, { t: { $exists: false } }] }, { $or: [{ tmid: { $exists: false } }, { tshow: true }] }],
 			...(messageId && { _id: { $ne: messageId } }),
 		};
 
@@ -1264,7 +1336,7 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 				},
 			},
 			$unset: {
-				md: 1,
+				...removedMessageFields,
 				blocks: 1,
 				tshow: 1,
 			},
@@ -1291,7 +1363,7 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 				},
 			},
 			$unset: {
-				md: 1,
+				...removedMessageFields,
 				blocks: 1,
 				tshow: 1,
 			},

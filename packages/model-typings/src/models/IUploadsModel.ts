@@ -32,6 +32,8 @@ export interface IUploadsModel extends IBaseUploadsModel<IUpload> {
 		options?: O,
 	): FindCursor<DocumentWithProjection<T, O>>;
 
+	findHistoryCopiesBySourceIds(ids: string[]): FindCursor<IUpload>;
+
 	unsetReplacesFileIdsById(_id: IUpload['_id']): Promise<UpdateResult>;
 
 	setUploadedAtById(_id: IUpload['_id'], uploadedAt: Date): Promise<UpdateResult>;

@@ -7,6 +7,8 @@ import type { VideoAttachmentProps } from './VideoAttachmentProps';
 type CommonFileProps = {
 	type: 'file';
 	fileId?: FileProp['_id'];
+	/** An old encrypted message can still carry the link from before file encryption was enabled. */
+	historySourceId?: FileProp['_id'];
 };
 
 export type FileAttachmentProps =

@@ -16,23 +16,25 @@ import sinon from 'sinon';
 import { generateHistoryKey } from './historyKey';
 import type { HistoryKey } from './historyKey';
 
+const sandbox = sinon.createSandbox();
+
 const Uploads = {
-	findOneById: sinon.stub(),
-	findByIds: sinon.stub(),
-	findReplacingAFileByRoomId: sinon.stub(),
-	unsetReplacesFileIdsById: sinon.stub(),
-	setUploadedAtById: sinon.stub(),
+	findOneById: sandbox.stub(),
+	findByIds: sandbox.stub(),
+	findReplacingAFileByRoomId: sandbox.stub(),
+	unsetReplacesFileIdsById: sandbox.stub(),
+	setUploadedAtById: sandbox.stub(),
 };
-const Messages = { getMessageByFileId: sinon.stub(), unsetFilesOfRemovedByFileIds: sinon.stub() };
+const Messages = { getMessageByFileId: sandbox.stub(), unsetFilesOfRemovedByFileIds: sandbox.stub() };
 
 /** What the file store holds, by file id. An `Error` stands for a file the store fails to hand over. */
 let held = new Map<string, Buffer | Error>();
 
 const temporaryFiles = mkdtempSync(join(tmpdir(), 'history-files-'));
 
-const store = { _doInsert: sinon.stub(), deleteById: sinon.stub() };
+const store = { _doInsert: sandbox.stub(), deleteById: sandbox.stub() };
 const FileUpload = {
-	getStore: sinon.stub(),
+	getStore: sandbox.stub(),
 	getStoreByName: () => ({
 		store: {
 			getReadStream: async (id: string) => {
@@ -109,7 +111,7 @@ describe('reencryptMessageFiles', () => {
 	});
 
 	beforeEach(() => {
-		sinon.reset();
+		sandbox.reset();
 		held = new Map([['photo', Buffer.from('meow')]]);
 		FileUpload.getStore.returns(store);
 		store._doInsert.callsFake(async (details: Record<string, unknown>, path: string) => {
@@ -307,7 +309,7 @@ describe('removeReplacedFiles', () => {
 	});
 
 	beforeEach(() => {
-		sinon.reset();
+		sandbox.reset();
 		FileUpload.getStore.returns(store);
 		Messages.getMessageByFileId.resolves(null);
 	});
@@ -315,7 +317,7 @@ describe('removeReplacedFiles', () => {
 	it('removes the original and its thumbnails once no message points at them', async () => {
 		stored([{ _id: 'copy', replacesFileIds: ['photo', 'thumb'] }]);
 
-		await removeReplacedFiles('copy');
+		await removeReplacedFiles('copy', async () => undefined);
 
 		expect(store.deleteById.args).to.deep.equal([['photo'], ['thumb']]);
 		expect(Uploads.unsetReplacesFileIdsById.calledOnceWith('copy')).to.be.true;
@@ -324,7 +326,7 @@ describe('removeReplacedFiles', () => {
 	it('makes the removed messages forget the files first, so that what is left of a deleted message holds no file back', async () => {
 		stored([{ _id: 'copy', replacesFileIds: ['photo', 'thumb'] }]);
 
-		await removeReplacedFiles('copy');
+		await removeReplacedFiles('copy', async () => undefined);
 
 		expect(Messages.unsetFilesOfRemovedByFileIds.calledOnceWith(['photo', 'thumb'])).to.be.true;
 		expect(Messages.unsetFilesOfRemovedByFileIds.calledBefore(Messages.getMessageByFileId)).to.be.true;
@@ -334,7 +336,7 @@ describe('removeReplacedFiles', () => {
 		stored([{ _id: 'copy', replacesFileIds: ['photo', 'thumb'] }]);
 		Messages.getMessageByFileId.callsFake(async (id: string) => (id === 'photo' ? { _id: 'not-yet-encrypted' } : null));
 
-		await removeReplacedFiles('copy');
+		await removeReplacedFiles('copy', async () => undefined);
 
 		expect(store.deleteById.args).to.deep.equal([['thumb']]);
 		expect(Uploads.unsetReplacesFileIdsById.called).to.be.false;
@@ -343,7 +345,7 @@ describe('removeReplacedFiles', () => {
 	it('has nothing to do for a copy that replaced everything already', async () => {
 		stored([{ _id: 'copy' }]);
 
-		await removeReplacedFiles('copy');
+		await removeReplacedFiles('copy', async () => undefined);
 
 		expect(store.deleteById.called).to.be.false;
 		expect(Messages.unsetFilesOfRemovedByFileIds.called).to.be.false;
@@ -357,8 +359,15 @@ describe('finishInterruptedFileReplacements', () => {
 	});
 
 	beforeEach(() => {
-		sinon.reset();
+		sandbox.reset();
 		FileUpload.getStore.returns(store);
+	});
+
+	it('does not discard an apparently unused copy after losing the run', async () => {
+		Uploads.findReplacingAFileByRoomId.returns({ toArray: async () => [{ _id: 'copy' }] });
+		Messages.getMessageByFileId.resolves(null);
+		await expect(finishInterruptedFileReplacements('r1', sandbox.stub().rejects(new Error('stale')))).to.be.rejectedWith('stale');
+		expect(store.deleteById.called).to.be.false;
 	});
 
 	it('removes the leftovers of a run that died: unused copies, and originals whose copy is in use', async () => {
@@ -369,7 +378,7 @@ describe('finishInterruptedFileReplacements', () => {
 		Uploads.findReplacingAFileByRoomId.returns({ toArray: async () => [{ _id: 'used' }, { _id: 'unused' }] });
 		Messages.getMessageByFileId.callsFake(async (id: string) => (id === 'used' || id === 'old2' ? { _id: 'm' } : null));
 
-		await finishInterruptedFileReplacements('r1');
+		await finishInterruptedFileReplacements('r1', async () => undefined);
 
 		expect(Uploads.findReplacingAFileByRoomId.firstCall.args[0]).to.equal('r1');
 		expect(store.deleteById.args).to.deep.equal([['old1'], ['unused']]);

@@ -8,6 +8,8 @@ import type { IUser } from './IUser';
  */
 export interface IE2EHistoryEncryption extends IRocketChatRecord {
 	_id: IRoom['_id'];
+	/** A retry replaces a previous worker's claim on the same room. */
+	runId: string;
 	status: 'queued' | 'running' | 'done' | 'failed';
 	startedAt: Date;
 	startedBy: Pick<IUser, '_id' | 'username'>;

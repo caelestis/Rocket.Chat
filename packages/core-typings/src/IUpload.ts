@@ -56,6 +56,8 @@ export interface IUpload extends IRocketChatRecord {
 	originalFileId?: string;
 	/** On an encrypted copy the server made: the file stored in the clear it replaces, and that file's thumbnails, until they are removed. */
 	replacesFileIds?: string[];
+	/** Allows members to resolve a historical reference after the original file has been removed. */
+	historySourceId?: string;
 	encryption?: {
 		iv: string;
 		key: JsonWebKey;

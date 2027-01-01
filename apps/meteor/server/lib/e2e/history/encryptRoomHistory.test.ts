@@ -13,35 +13,40 @@ import * as Aes from '../../../../client/lib/e2ee/crypto/aes';
 import * as Rsa from '../../../../client/lib/e2ee/crypto/rsa';
 import { PrefixedBase64 } from '../../../../client/lib/e2ee/prefixed';
 
-const Rooms = { findOneById: sinon.stub(), resetLastMessageById: sinon.stub() };
-const Subscriptions = { findByRoomId: sinon.stub(), addOldRoomKeyByRoomIdAndUserId: sinon.stub() };
-const Users = { findByIdsWithPublicE2EKey: sinon.stub() };
-const E2EHistoryEncryptions = { setProgressByRoomId: sinon.stub(), finishByRoomId: sinon.stub() };
+const sandbox = sinon.createSandbox();
+
+const Rooms = { findOneById: sandbox.stub(), resetLastMessageById: sandbox.stub() };
+const Subscriptions = { findByRoomId: sandbox.stub(), addOldRoomKeyByRoomIdAndUserId: sandbox.stub() };
+const Users = { findByIdsWithPublicE2EKey: sandbox.stub() };
+const E2EHistoryEncryptions = { setProgressByRoomId: sandbox.stub(), finishByRoomId: sandbox.stub() };
 const Messages = {
-	findOneById: sinon.stub(),
-	countPlaintextHistoryByRoomId: sinon.stub(),
-	findPlaintextHistoryByRoomId: sinon.stub(),
-	setEncryptedHistoryContentById: sinon.stub(),
-	setEncryptedPinNoticeById: sinon.stub(),
-	getLastVisibleUserMessageSentByRoomId: sinon.stub(),
+	clearRemovedHistoryByRoomId: sandbox.stub(),
+	findOneById: sandbox.stub(),
+	countPlaintextHistoryByRoomId: sandbox.stub(),
+	countHistoryFilesByRoomIds: sandbox.stub(),
+	findPlaintextHistoryByRoomId: sandbox.stub(),
+	setEncryptedHistoryContentById: sandbox.stub(),
+	setEncryptedHistoryFilesById: sandbox.stub(),
+	setEncryptedPinNoticeById: sandbox.stub(),
+	getLastVisibleUserMessageSentByRoomId: sandbox.stub(),
 };
 
 const files = {
-	reencryptMessageFiles: sinon.stub(),
-	removeReplacedFiles: sinon.stub(),
-	discardEncryptedCopy: sinon.stub(),
-	finishInterruptedFileReplacements: sinon.stub(),
+	reencryptMessageFiles: sandbox.stub(),
+	removeReplacedFiles: sandbox.stub(),
+	discardEncryptedCopy: sandbox.stub(),
+	finishInterruptedFileReplacements: sandbox.stub(),
 };
-const settingsGet = sinon.stub();
-const notifyOnSubscriptionChanged = sinon.stub();
-const notifyOnRoomChangedById = sinon.stub();
-const broadcast = sinon.stub();
+const settingsGet = sandbox.stub();
+const notifyOnSubscriptionChanged = sandbox.stub();
+const notifyOnRoomChangedById = sandbox.stub();
+const broadcast = sandbox.stub();
 
 const { encryptRoomHistory } = proxyquire.noCallThru().load('./encryptRoomHistory', {
 	'@rocket.chat/core-services': { api: { broadcast } },
 	'./reencryptMessageFiles': files,
 	'../../../settings': { settings: { get: settingsGet } },
-	'../../logger/system': { SystemLogger: { error: sinon.stub() } },
+	'../../logger/system': { SystemLogger: { error: sandbox.stub() } },
 	'../../notifyListener': { notifyOnSubscriptionChanged, notifyOnRoomChangedById },
 });
 
@@ -87,15 +92,20 @@ describe('encryptRoomHistory', () => {
 	});
 
 	beforeEach(() => {
-		sinon.reset();
+		sandbox.reset();
+		E2EHistoryEncryptions.setProgressByRoomId.resolves({ matchedCount: 1 });
 		inTheClear = [];
 
 		settingsGet.callsFake((key: string) => (key === 'Site_Url' ? 'https://chat.example' : true));
 		Rooms.findOneById.resolves({ _id: 'r1', encrypted: true });
 		Subscriptions.findByRoomId.returns({ toArray: async () => [{ u: { _id: 'alice' } }, { u: { _id: 'bob' } }] });
-		Users.findByIdsWithPublicE2EKey.callsFake(() => [{ _id: 'alice', e2e: { public_key: alice.publicKey } }]);
+		Users.findByIdsWithPublicE2EKey.callsFake(() => [
+			{ _id: 'alice', active: true, e2e: { public_key: alice.publicKey } },
+			{ _id: 'bob', active: false, e2e: { public_key: alice.publicKey } },
+		]);
 		Subscriptions.addOldRoomKeyByRoomIdAndUserId.callsFake(async (rid: string, uid: string) => ({ _id: `${rid}-${uid}` }));
 
+		Messages.countHistoryFilesByRoomIds.resolves({ messages: 1, files: 1 });
 		Messages.countPlaintextHistoryByRoomId.callsFake(async () => inTheClear.length);
 		Messages.findPlaintextHistoryByRoomId.callsFake(
 			(_rid: string, from?: { ts: Date; excludedIds: string[] }, { limit }: { limit: number } = { limit: 100 }) => ({
@@ -111,6 +121,7 @@ describe('encryptRoomHistory', () => {
 			return { modifiedCount: 1 };
 		};
 		Messages.setEncryptedHistoryContentById.callsFake(leaveTheClear);
+		Messages.setEncryptedHistoryFilesById.callsFake(leaveTheClear);
 		Messages.setEncryptedPinNoticeById.callsFake(leaveTheClear);
 		Messages.getLastVisibleUserMessageSentByRoomId.resolves({ _id: 'm2', t: 'e2e' });
 		Messages.findOneById.resolves(null);
@@ -118,12 +129,52 @@ describe('encryptRoomHistory', () => {
 		files.reencryptMessageFiles.resolves(noFiles);
 	});
 
+	it('stops a superseded run before updating messages, files or the room preview', async () => {
+		E2EHistoryEncryptions.setProgressByRoomId.resolves({ matchedCount: 0 });
+		await expect(encryptRoomHistory('r1', 'stale')).to.be.rejectedWith('no longer active');
+		expect(Messages.clearRemovedHistoryByRoomId.called).to.be.false;
+		expect(files.finishInterruptedFileReplacements.called).to.be.false;
+		expect(Rooms.resetLastMessageById.called).to.be.false;
+		expect(E2EHistoryEncryptions.finishByRoomId.called).to.be.false;
+	});
+
+	it('rechecks ownership after a pause in a batch of text messages', async () => {
+		const now = sandbox.stub(Date, 'now').returns(1000);
+		try {
+			inTheClear = [message({ _id: 'm1', msg: 'still readable' })];
+			files.reencryptMessageFiles.callsFake(async () => {
+				now.returns(181000);
+				E2EHistoryEncryptions.setProgressByRoomId.resolves({ matchedCount: 0 });
+				return noFiles;
+			});
+			await expect(encryptRoomHistory('r1', 'stale')).to.be.rejectedWith('no longer active');
+			expect(Messages.setEncryptedHistoryContentById.called).to.be.false;
+			expect(Rooms.resetLastMessageById.called).to.be.false;
+		} finally {
+			now.restore();
+		}
+	});
+
+	it('does not commit or remove files when a new worker took over during the transfer', async () => {
+		const copy = copyOf('old', 'new');
+		inTheClear = [message({ _id: 'm1', files: [{ _id: 'old', name: 'a.txt', type: 'text/plain', size: 3, format: '' }] })];
+		files.reencryptMessageFiles.callsFake(async () => {
+			E2EHistoryEncryptions.setProgressByRoomId.resolves({ matchedCount: 0 });
+			return { reencrypted: [copy], created: [copy], removedFileIds: [], skipped: 0 };
+		});
+		await expect(encryptRoomHistory('r1', 'stale')).to.be.rejectedWith('no longer active');
+		expect(Messages.setEncryptedHistoryContentById.called).to.be.false;
+		expect(files.removeReplacedFiles.called).to.be.false;
+		expect(files.discardEncryptedCopy.called).to.be.false;
+		expect(E2EHistoryEncryptions.finishByRoomId.called).to.be.false;
+	});
+
 	it('refuses a room that is not encrypted', async () => {
 		Rooms.findOneById.resolves({ _id: 'r1', encrypted: false });
 		inTheClear = [message({ _id: 'm1', msg: 'hello' })];
 
 		let error: unknown;
-		await encryptRoomHistory('r1').catch((e: unknown) => {
+		await encryptRoomHistory('r1', 'current').catch((e: unknown) => {
 			error = e;
 		});
 
@@ -133,17 +184,26 @@ describe('encryptRoomHistory', () => {
 	});
 
 	it('finishes at once, making no key, when the room stores nothing in the clear', async () => {
-		await encryptRoomHistory('r1');
+		await encryptRoomHistory('r1', 'current');
 
 		expect(Subscriptions.addOldRoomKeyByRoomIdAndUserId.called).to.be.false;
 		expect(E2EHistoryEncryptions.setProgressByRoomId.calledWith('r1', { status: 'running', total: 0 })).to.be.true;
 		expect(E2EHistoryEncryptions.finishByRoomId.calledOnceWith('r1', 'done')).to.be.true;
 	});
 
+	it('clears cached text and old deletion records even if saving last messages is disabled', async () => {
+		settingsGet.withArgs('Store_Last_Message').returns(false);
+		await encryptRoomHistory('r1', 'current');
+		expect(Messages.clearRemovedHistoryByRoomId.calledOnceWith('r1')).to.be.true;
+		expect(Messages.getLastVisibleUserMessageSentByRoomId.called).to.be.false;
+		expect(Rooms.resetLastMessageById.calledOnceWith('r1', null)).to.be.true;
+		expect(notifyOnRoomChangedById.calledOnceWith('r1')).to.be.true;
+	});
+
 	it('gives the key to the members who own a key pair before it changes any message', async () => {
 		inTheClear = [message({ _id: 'm1', msg: 'hello' })];
 
-		await encryptRoomHistory('r1');
+		await encryptRoomHistory('r1', 'current');
 
 		expect(Subscriptions.addOldRoomKeyByRoomIdAndUserId.calledOnce).to.be.true;
 		expect(Subscriptions.addOldRoomKeyByRoomIdAndUserId.firstCall.args.slice(0, 2)).to.deep.equal(['r1', 'alice']);
@@ -155,7 +215,7 @@ describe('encryptRoomHistory', () => {
 	it('stores every message so that a member reads it back with the key they were given', async () => {
 		inTheClear = [message({ _id: 'm1', msg: 'первое' }), message({ _id: 'm2', msg: 'second', attachments: [{ text: 'quote' }] })];
 
-		await encryptRoomHistory('r1');
+		await encryptRoomHistory('r1', 'current');
 
 		const [id, readAt, change] = Messages.setEncryptedHistoryContentById.secondCall.args;
 		const read = await readAsMember(alice.privateKey, change.content);
@@ -164,9 +224,10 @@ describe('encryptRoomHistory', () => {
 		expect(read.payload).to.deep.equal({ msg: 'second', attachments: [{ text: 'quote' }] });
 		expect(read.kid).to.equal(change.content.kid);
 		expect(Subscriptions.addOldRoomKeyByRoomIdAndUserId.firstCall.args[2].e2eKeyId).to.equal(change.content.kid);
-		expect(E2EHistoryEncryptions.setProgressByRoomId.lastCall.args).to.deep.equal([
+		expect(E2EHistoryEncryptions.setProgressByRoomId.getCall(-2).args).to.deep.equal([
 			'r1',
 			{ encrypted: 2, encryptedFiles: 0, skippedFiles: 0 },
+			'current',
 		]);
 		expect(E2EHistoryEncryptions.finishByRoomId.calledOnceWith('r1', 'done')).to.be.true;
 	});
@@ -176,20 +237,20 @@ describe('encryptRoomHistory', () => {
 			message({ _id: `m${String(index).padStart(3, '0')}`, msg: `#${index}`, ts: new Date(Math.floor(index / 120)) }),
 		);
 
-		await encryptRoomHistory('r1');
+		await encryptRoomHistory('r1', 'current');
 
 		const encrypted = Messages.setEncryptedHistoryContentById.args.map(([id]) => id);
 		expect(encrypted).to.have.lengthOf(250);
 		expect(new Set(encrypted).size).to.equal(250);
 		expect(Messages.findPlaintextHistoryByRoomId.firstCall.args[2]).to.deep.equal({ sort: { ts: 1 }, limit: 100 });
-		expect(E2EHistoryEncryptions.setProgressByRoomId.lastCall.args[1]).to.include({ encrypted: 250 });
+		expect(E2EHistoryEncryptions.setProgressByRoomId.getCall(-2).args[1]).to.include({ encrypted: 250 });
 	});
 
 	it('does not read again, within one go over the room, a message it could not encrypt', async () => {
 		inTheClear = [message({ _id: 'm1', msg: 'stubborn' }), message({ _id: 'm2', msg: 'fine' })];
 		Messages.setEncryptedHistoryContentById.withArgs('m1').resolves({ modifiedCount: 0 });
 
-		await encryptRoomHistory('r1').catch(() => undefined);
+		await encryptRoomHistory('r1', 'current').catch(() => undefined);
 
 		const readsOfTheFirstGo = Messages.findPlaintextHistoryByRoomId.args.slice(0, 2).map(([, from]) => from);
 		expect(readsOfTheFirstGo).to.deep.equal([undefined, { ts: new Date(0), excludedIds: ['m1', 'm2'] }]);
@@ -198,7 +259,7 @@ describe('encryptRoomHistory', () => {
 	it('encrypts the copy of the text a pin notice keeps', async () => {
 		inTheClear = [message({ _id: 'pin', t: 'message_pinned', attachments: [{ text: 'pinned text' }] })];
 
-		await encryptRoomHistory('r1');
+		await encryptRoomHistory('r1', 'current');
 
 		const [id, , attachments] = Messages.setEncryptedPinNoticeById.firstCall.args;
 		const read = await readAsMember(alice.privateKey, attachments[0].content);
@@ -213,7 +274,7 @@ describe('encryptRoomHistory', () => {
 		Users.findByIdsWithPublicE2EKey.callsFake(() => []);
 
 		let error: unknown;
-		await encryptRoomHistory('r1').catch((e: unknown) => {
+		await encryptRoomHistory('r1', 'current').catch((e: unknown) => {
 			error = e;
 		});
 
@@ -227,22 +288,57 @@ describe('encryptRoomHistory', () => {
 		const copy = copyOf('old', 'new');
 		files.reencryptMessageFiles.resolves({ reencrypted: [copy], created: [copy], removedFileIds: [], skipped: 2 });
 
-		await encryptRoomHistory('r1');
+		await encryptRoomHistory('r1', 'current');
 
 		expect(Messages.setEncryptedHistoryContentById.firstCall.args[2].files).to.deep.equal([copy.stored]);
 		expect(files.removeReplacedFiles.calledOnceWith('new')).to.be.true;
 		expect(files.removeReplacedFiles.calledAfter(Messages.setEncryptedHistoryContentById)).to.be.true;
-		expect(E2EHistoryEncryptions.setProgressByRoomId.lastCall.args[1]).to.deep.equal({ encrypted: 1, encryptedFiles: 1, skippedFiles: 2 });
+		expect(E2EHistoryEncryptions.setProgressByRoomId.getCall(-2).args[1]).to.deep.equal({
+			encrypted: 1,
+			encryptedFiles: 1,
+			skippedFiles: 2,
+		});
+	});
+
+	it('repairs a previous text-only run without replacing the original encrypted body', async () => {
+		const original = { _id: 'old', name: 'a.txt', type: 'text/plain', size: 3, format: '' };
+		const content = { algorithm: 'rc.v2.aes-sha2' as const, kid: 'history-first', iv: 'iv', ciphertext: 'sealed' };
+		inTheClear = [message({ _id: 'm1', t: 'e2e', content, files: [original], file: original })];
+		const copy = copyOf('old', 'new');
+		files.reencryptMessageFiles.resolves({ ...noFiles, reencrypted: [copy], created: [copy] });
+		await encryptRoomHistory('r1', 'current');
+		expect(Messages.setEncryptedHistoryContentById.called).to.be.false;
+		const [id, , stored, placeholders] = Messages.setEncryptedHistoryFilesById.firstCall.args;
+		expect(id).to.equal('m1');
+		expect(stored).to.deep.equal([copy.stored]);
+		expect(placeholders[0]).to.include({ historySourceId: 'old', fileId: 'new' });
+		expect(files.removeReplacedFiles.calledAfter(Messages.setEncryptedHistoryFilesById)).to.be.true;
+	});
+
+	it('does not make or hand out a key when every message must wait for file encryption', async () => {
+		settingsGet.withArgs('E2E_Enable_Encrypt_Files').returns(false);
+		inTheClear = [message({ _id: 'm1', files: [{ _id: 'old', name: 'a.txt', type: 'text/plain', size: 3, format: '' }] })];
+		await expect(encryptRoomHistory('r1', 'current')).to.be.rejectedWith('error-e2e-history-files-disabled');
+		expect(Subscriptions.addOldRoomKeyByRoomIdAndUserId.called).to.be.false;
+		expect(E2EHistoryEncryptions.setProgressByRoomId.calledWith('r1', { skippedFiles: 1 }, 'current')).to.be.true;
 	});
 
 	it('leaves the files as they are when the workspace does not encrypt files', async () => {
 		settingsGet.callsFake((key: string) => (key === 'Site_Url' ? 'https://chat.example' : key !== 'E2E_Enable_Encrypt_Files'));
 		inTheClear = [message({ _id: 'm1', files: [{ _id: 'old', name: 'a.txt', type: 'text/plain', size: 3, format: '' }] })];
 
-		await encryptRoomHistory('r1');
+		inTheClear.push(message({ _id: 'm2', msg: 'still encrypt text' }));
+		await expect(encryptRoomHistory('r1', 'current')).to.be.rejectedWith('error-e2e-history-files-disabled');
 
 		expect(files.reencryptMessageFiles.called).to.be.false;
-		expect(Messages.setEncryptedHistoryContentById.firstCall.args[2]).to.not.have.property('files');
+		expect(Messages.setEncryptedHistoryContentById.calledOnceWith('m2')).to.be.true;
+		expect(E2EHistoryEncryptions.setProgressByRoomId.calledWith('r1', sinon.match({ skippedFiles: 1 }), 'current')).to.be.true;
+		expect(E2EHistoryEncryptions.finishByRoomId.called).to.be.false;
+
+		settingsGet.withArgs('E2E_Enable_Encrypt_Files').returns(true);
+		await encryptRoomHistory('r1', 'retry');
+		expect(files.reencryptMessageFiles.calledOnce).to.be.true;
+		expect(E2EHistoryEncryptions.finishByRoomId.calledOnceWithExactly('r1', 'done', 'retry')).to.be.true;
 	});
 
 	it('drops the copies made for a message someone changed meanwhile, and encrypts it on another go', async () => {
@@ -251,7 +347,7 @@ describe('encryptRoomHistory', () => {
 		files.reencryptMessageFiles.onFirstCall().resolves({ reencrypted: [copy], created: [copy], removedFileIds: [], skipped: 0 });
 		Messages.setEncryptedHistoryContentById.onFirstCall().resolves({ modifiedCount: 0 });
 
-		await encryptRoomHistory('r1');
+		await encryptRoomHistory('r1', 'current');
 
 		expect(files.discardEncryptedCopy.calledOnceWith('new')).to.be.true;
 		expect(files.removeReplacedFiles.called).to.be.false;
@@ -264,7 +360,7 @@ describe('encryptRoomHistory', () => {
 		Messages.setEncryptedHistoryContentById.resolves({ modifiedCount: 0 });
 
 		let error: unknown;
-		await encryptRoomHistory('r1').catch((e: unknown) => {
+		await encryptRoomHistory('r1', 'current').catch((e: unknown) => {
 			error = e;
 		});
 
@@ -293,7 +389,7 @@ describe('encryptRoomHistory', () => {
 			return quoted[id] ?? null;
 		});
 
-		await encryptRoomHistory('r1');
+		await encryptRoomHistory('r1', 'current');
 
 		const { payload } = await readAsMember(alice.privateKey, Messages.setEncryptedHistoryContentById.firstCall.args[2].content);
 		expect(payload.attachments).to.deep.equal([quoteOf('elsewhere'), quoteOf('removed'), quoteOf('gone'), moved]);
@@ -313,7 +409,7 @@ describe('encryptRoomHistory', () => {
 		});
 
 		let error: unknown;
-		await encryptRoomHistory('r1').catch((e: unknown) => {
+		await encryptRoomHistory('r1', 'current').catch((e: unknown) => {
 			error = e;
 		});
 
@@ -330,7 +426,7 @@ describe('encryptRoomHistory', () => {
 		inTheClear = [message({ _id: 'm1', files: [{ _id: 'old', name: 'a.txt', type: 'text/plain', size: 3, format: '' }] })];
 		files.reencryptMessageFiles.onFirstCall().rejects(new Error('storage is away'));
 
-		await encryptRoomHistory('r1');
+		await encryptRoomHistory('r1', 'current');
 
 		expect(files.reencryptMessageFiles.calledTwice).to.be.true;
 		expect(Messages.setEncryptedHistoryContentById.calledOnce).to.be.true;
@@ -338,7 +434,7 @@ describe('encryptRoomHistory', () => {
 	});
 
 	it('makes the room list show an encrypted last message even when an earlier run already encrypted everything', async () => {
-		await encryptRoomHistory('r1');
+		await encryptRoomHistory('r1', 'current');
 
 		expect(Rooms.resetLastMessageById.calledOnceWith('r1', { _id: 'm2', t: 'e2e' })).to.be.true;
 		expect(notifyOnRoomChangedById.calledOnceWith('r1')).to.be.true;
@@ -348,7 +444,7 @@ describe('encryptRoomHistory', () => {
 	it('finishes what a run that died left half done, and makes the room list show an encrypted last message', async () => {
 		inTheClear = [message({ _id: 'm1', msg: 'hello' })];
 
-		await encryptRoomHistory('r1');
+		await encryptRoomHistory('r1', 'current');
 
 		expect(files.finishInterruptedFileReplacements.firstCall.calledBefore(Messages.setEncryptedHistoryContentById.firstCall)).to.be.true;
 		expect(files.finishInterruptedFileReplacements.calledTwice).to.be.true;
@@ -359,7 +455,7 @@ describe('encryptRoomHistory', () => {
 	it('has the clients that show the room load it again once its messages were rewritten', async () => {
 		inTheClear = [message({ _id: 'm1', msg: 'hello' })];
 
-		await encryptRoomHistory('r1');
+		await encryptRoomHistory('r1', 'current');
 
 		expect(broadcast.calledOnceWith('notify.importedMessages', { roomIds: ['r1'] })).to.be.true;
 		expect(Messages.setEncryptedHistoryContentById.firstCall.calledBefore(broadcast.firstCall)).to.be.true;
@@ -377,14 +473,14 @@ describe('encryptRoomHistory', () => {
 			return noFiles;
 		});
 
-		await expect(encryptRoomHistory('r1')).to.be.rejectedWith('1 message(s) could not be encrypted');
+		await expect(encryptRoomHistory('r1', 'current')).to.be.rejectedWith('1 message(s) could not be encrypted');
 
 		expect(Messages.setEncryptedHistoryContentById.calledOnce).to.be.true;
 		expect(broadcast.calledOnceWith('notify.importedMessages', { roomIds: ['r1'] })).to.be.true;
 	});
 
 	it('has them load the room again when an earlier run already encrypted everything', async () => {
-		await encryptRoomHistory('r1');
+		await encryptRoomHistory('r1', 'current');
 
 		expect(broadcast.calledOnceWith('notify.importedMessages', { roomIds: ['r1'] })).to.be.true;
 	});

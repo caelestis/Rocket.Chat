@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
+
 import type { IRoom, IUser } from '@rocket.chat/core-typings';
-import { E2EHistoryEncryptions } from '@rocket.chat/models';
+import { E2EHistoryEncryptions, Messages } from '@rocket.chat/models';
 
 import { queueHistoryEncryption } from './historyEncryptionQueue';
 import { lostRunsLastSeenBefore } from './runLiveness';
@@ -8,6 +10,14 @@ import { saveRoomEncrypted } from '../../rooms/settings/saveRoomEncrypted';
 import { assertEncryptionIsAvailable, findEncryptionCandidates } from '../encryptionCandidates';
 import { roomEncryptionBlocker } from '../roomEncryptionBlocker';
 import type { RoomEncryptionBlocker } from '../roomEncryptionBlocker';
+
+export const countRoomsHistoryFiles = async (rids: string[]): Promise<number> => {
+	assertEncryptionIsAvailable('countRoomsHistoryFiles');
+	const candidates = await findEncryptionCandidates([...new Set(rids)]);
+	const rooms = [...candidates.values()].filter((room) => !roomEncryptionBlocker(room, room.membersWithKeys));
+	const { files } = await Messages.countHistoryFilesByRoomIds(rooms.map(({ _id }) => _id));
+	return files;
+};
 
 export type HistoryEncryptionSkipReason = RoomEncryptionBlocker | 'room-not-found' | 'already-running';
 
@@ -38,14 +48,18 @@ export const startRoomsHistoryEncryption = async (rids: IRoom['_id'][], actor: I
 		}
 
 		if (!room.encrypted) {
-			await saveRoomEncrypted(rid, true, actor);
-			void notifyOnRoomChangedById(rid);
+			const { modifiedCount } = await saveRoomEncrypted(rid, true, actor);
+			if (modifiedCount) {
+				void notifyOnRoomChangedById(rid);
+			}
 		}
 
 		const now = new Date();
+		const runId = randomUUID();
 		const taken = await E2EHistoryEncryptions.startByRoomId(
 			{
 				_id: rid,
+				runId,
 				status: 'queued',
 				startedAt: now,
 				startedBy: { _id: actor._id, username: actor.username },
@@ -63,7 +77,7 @@ export const startRoomsHistoryEncryption = async (rids: IRoom['_id'][], actor: I
 			continue;
 		}
 
-		queueHistoryEncryption(rid);
+		queueHistoryEncryption(rid, runId);
 		result.started.push(rid);
 	}
 

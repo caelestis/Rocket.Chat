@@ -28,7 +28,14 @@ export type EncryptedMessageChange = {
  * their blocks live outside the encrypted content, so encrypting the text would hide nothing.
  */
 export const isEncryptableHistoryMessage = (message: IMessage): boolean =>
-	!message.blocks?.length && Boolean(message.msg || message.attachments?.length || message.files?.length);
+	!message.blocks?.length && Boolean(message.msg || message.attachments?.length || message.files?.length || message.file?._id);
+
+export const historyFiles = ({ files, file }: Pick<IMessage, 'files' | 'file'>): FileProp[] => {
+	if (files?.length) {
+		return files;
+	}
+	return file?._id ? [file] : [];
+};
 
 /** The id of the file of this workspace that a link leads to. */
 export const linkedFileId = (link: string | undefined): string | undefined => link?.match(/\/file-upload\/([^/]+)\//)?.[1];
@@ -99,6 +106,16 @@ const placeholderFor = ({ stored, path }: ReencryptedFile): MessageAttachment =>
 	fileId: stored._id,
 });
 
+export const repairedHistoryFiles = (message: IMessage, reencrypted: ReencryptedFile[], removedFileIds: string[]) => {
+	const copies = new Map(reencrypted.map((file) => [file.replaces, file.stored]));
+	return {
+		files: historyFiles(message)
+			.filter(({ _id }) => !removedFileIds.includes(_id))
+			.map((file) => copies.get(file._id) ?? file),
+		attachments: reencrypted.map((file) => ({ ...placeholderFor(file), historySourceId: file.replaces })),
+	};
+};
+
 /**
  * The encrypted form of a message stored in the clear, laid out as a client would have sent it,
  * so every client reads it back without knowing the server wrote it.
@@ -148,7 +165,7 @@ export const toEncryptedMessage = async (
 		return { content: await encrypt({ msg, ...(attachments.length > 0 && { attachments }) }) };
 	}
 
-	const listed = message.files ?? (message.file ? [message.file] : []);
+	const listed = historyFiles(message);
 	const remaining = listed.filter(({ _id }) => !removedFileIds.includes(_id));
 
 	const readableByMembers = remaining.map((file) => {

@@ -10,7 +10,7 @@ import { Messages, Uploads } from '@rocket.chat/models';
 import { createFileCipher, encryptContent } from './historyKey';
 import type { HistoryKey } from './historyKey';
 import { pipeStoredFile, tap } from './storedFile';
-import { fileIdOf, linkedFileId } from './toEncryptedMessage';
+import { fileIdOf, historyFiles, linkedFileId } from './toEncryptedMessage';
 import type { ReencryptedFile } from './toEncryptedMessage';
 import { UploadFS } from '../../../ufs';
 import { FileUpload } from '../../media/file-upload';
@@ -129,12 +129,13 @@ const storeEncryptedCopy = async (upload: IUpload, thumbnailIds: IUpload['_id'][
  * made from it. A file some message still points at stays until that message is encrypted too.
  * What is left of a deleted message does not count: it only forgets the files.
  */
-export const removeReplacedFiles = async (copyId: IUpload['_id']): Promise<void> => {
+export const removeReplacedFiles = async (copyId: IUpload['_id'], ensureActive: () => Promise<void>): Promise<void> => {
 	const copy = await Uploads.findOneById<Pick<IUpload, '_id' | 'replacesFileIds'>>(copyId, { projection: { replacesFileIds: 1 } });
 	if (!copy?.replacesFileIds) {
 		return;
 	}
 
+	await ensureActive();
 	await Messages.unsetFilesOfRemovedByFileIds(copy.replacesFileIds);
 
 	const store = FileUpload.getStore('Uploads');
@@ -146,6 +147,7 @@ export const removeReplacedFiles = async (copyId: IUpload['_id']): Promise<void>
 			continue;
 		}
 
+		await ensureActive();
 		await store.deleteById(id);
 	}
 
@@ -158,15 +160,16 @@ export const removeReplacedFiles = async (copyId: IUpload['_id']): Promise<void>
  * Finishes what a run that died left half done in a room: a copy some message already points at
  * only waits for its original to be removed; a copy no message uses is itself the leftover.
  */
-export const finishInterruptedFileReplacements = async (rid: IMessage['rid']): Promise<void> => {
+export const finishInterruptedFileReplacements = async (rid: IMessage['rid'], ensureActive: () => Promise<void>): Promise<void> => {
 	const copies = await Uploads.findReplacingAFileByRoomId<Pick<IUpload, '_id'>>(rid, { projection: { _id: 1 } }).toArray();
 
 	for (const { _id } of copies) {
 		if (await Messages.getMessageByFileId(_id)) {
-			await removeReplacedFiles(_id);
+			await removeReplacedFiles(_id, ensureActive);
 			continue;
 		}
 
+		await ensureActive();
 		await discardEncryptedCopy(_id);
 	}
 };
@@ -223,7 +226,7 @@ export const reencryptMessageFiles = async (
 	historyKey: HistoryKey,
 	known: Map<IUpload['_id'], ReencryptedFile>,
 ): Promise<MessageFilesOutcome> => {
-	const files = message.files ?? (message.file ? [message.file] : []);
+	const files = historyFiles(message);
 	const outcome: MessageFilesOutcome = { reencrypted: [], created: [], removedFileIds: [], skipped: 0 };
 	if (files.length === 0) {
 		return outcome;

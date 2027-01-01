@@ -6,8 +6,10 @@ import { expect } from 'chai';
 import proxyquire from 'proxyquire';
 import sinon from 'sinon';
 
-const getReadStream = sinon.stub();
-const getStoreByName = sinon.stub();
+const sandbox = sinon.createSandbox();
+
+const getReadStream = sandbox.stub();
+const getStoreByName = sandbox.stub();
 
 const { pipeStoredFile, tap } = proxyquire.noCallThru().load('./storedFile', {
 	'../../media/file-upload': { FileUpload: { getStoreByName } },
@@ -40,9 +42,9 @@ describe('pipeStoredFile', () => {
 	let clock: sinon.SinonFakeTimers;
 
 	beforeEach(() => {
-		sinon.reset();
+		sandbox.reset();
 		getStoreByName.returns({ store: { getReadStream } });
-		clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		clock = sandbox.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 	});
 
 	afterEach(() => {

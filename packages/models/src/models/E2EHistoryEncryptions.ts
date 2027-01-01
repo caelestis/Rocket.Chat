@@ -31,18 +31,24 @@ export class E2EHistoryEncryptionsRaw extends BaseRaw<IE2EHistoryEncryption> imp
 		}
 	}
 
-	setProgressByRoomId(_id: IE2EHistoryEncryption['_id'], progress: Progress): Promise<UpdateResult> {
-		return this.updateOne({ _id }, { $set: { ...progress, aliveAt: new Date() } });
+	setProgressByRoomId(_id: IE2EHistoryEncryption['_id'], progress: Progress, runId: string): Promise<UpdateResult> {
+		return this.updateOne({ _id, runId, status: { $in: ['queued', 'running'] } }, { $set: { ...progress, aliveAt: new Date() } });
 	}
 
-	finishByRoomId(_id: IE2EHistoryEncryption['_id'], status: 'done' | 'failed', error?: string): Promise<UpdateResult> {
+	finishByRoomId(_id: IE2EHistoryEncryption['_id'], status: 'done' | 'failed', runId: string, error?: string): Promise<UpdateResult> {
 		const now = new Date();
 
-		return this.updateOne({ _id }, { $set: { status, aliveAt: now, finishedAt: now, ...(error && { error }) } });
+		return this.updateOne(
+			{ _id, runId, status: { $in: ['queued', 'running'] } },
+			{ $set: { status, aliveAt: now, finishedAt: now, ...(error && { error }) } },
+		);
 	}
 
-	keepAliveByRoomIds(rids: IE2EHistoryEncryption['_id'][]): Promise<Document | UpdateResult> {
-		return this.updateMany({ _id: { $in: rids }, status: { $in: ['queued', 'running'] } }, { $set: { aliveAt: new Date() } });
+	keepAliveByRoomIds(runs: Pick<IE2EHistoryEncryption, '_id' | 'runId'>[]): Promise<Document | UpdateResult> {
+		return this.updateMany(
+			{ $or: runs.map(({ _id, runId }) => ({ _id, runId })), status: { $in: ['queued', 'running'] } },
+			{ $set: { aliveAt: new Date() } },
+		);
 	}
 
 	findByRoomIds(rids: IE2EHistoryEncryption['_id'][], options?: FindOptions<IE2EHistoryEncryption>): FindCursor<IE2EHistoryEncryption> {
