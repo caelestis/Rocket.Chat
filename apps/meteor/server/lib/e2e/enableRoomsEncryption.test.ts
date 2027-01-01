@@ -5,11 +5,13 @@ import { expect } from 'chai';
 import proxyquire from 'proxyquire';
 import sinon from 'sinon';
 
-const Rooms = { findByIds: sinon.stub() };
-const Subscriptions = { countActiveUsersWithPublicE2EKeyByRoomIds: sinon.stub() };
-const settingsGet = sinon.stub();
-const saveRoomEncrypted = sinon.stub();
-const notifyOnRoomChangedById = sinon.stub();
+const sandbox = sinon.createSandbox();
+
+const Rooms = { findByIds: sandbox.stub() };
+const Subscriptions = { countActiveUsersWithPublicE2EKeyByRoomIds: sandbox.stub() };
+const settingsGet = sandbox.stub();
+const saveRoomEncrypted = sandbox.stub();
+const notifyOnRoomChangedById = sandbox.stub();
 
 const encryptionCandidates = proxyquire.noCallThru().load('./encryptionCandidates', {
 	'../../settings': { settings: { get: settingsGet } },
@@ -32,8 +34,9 @@ describe('enableRoomsEncryption', () => {
 	});
 
 	beforeEach(() => {
-		sinon.reset();
+		sandbox.reset();
 		settingsGet.callsFake((key: string) => key === 'E2E_Enable');
+		saveRoomEncrypted.resolves({ modifiedCount: 1 });
 		Subscriptions.countActiveUsersWithPublicE2EKeyByRoomIds.resolves([]);
 	});
 
@@ -104,6 +107,18 @@ describe('enableRoomsEncryption', () => {
 
 		expect(result).to.deep.equal({ enabled: ['r1'], skipped: [] });
 		expect(saveRoomEncrypted.calledOnce).to.be.true;
+	});
+
+	it('reports the other administrator winning a concurrent enablement', async () => {
+		withRooms([{ _id: 'r1', t: 'p' }]);
+		Subscriptions.countActiveUsersWithPublicE2EKeyByRoomIds.resolves([{ _id: 'r1', count: 1 }]);
+		saveRoomEncrypted.resolves({ modifiedCount: 0 });
+
+		expect(await enableRoomsEncryption(['r1'], admin)).to.deep.equal({
+			enabled: [],
+			skipped: [{ rid: 'r1', reason: 'already-encrypted' }],
+		});
+		expect(notifyOnRoomChangedById.called).to.be.false;
 	});
 
 	it('refuses when end-to-end encryption is off for the workspace', async () => {

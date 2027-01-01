@@ -1975,7 +1975,7 @@ export class RoomsRaw extends BaseRaw<IRoom> implements IRoomsModel {
 	}
 
 	saveEncryptedById(_id: IRoom['_id'], value: boolean): Promise<UpdateResult> {
-		const query: Filter<IRoom> = { _id };
+		const query: Filter<IRoom> = { _id, encrypted: { $ne: value === true } };
 
 		const update: UpdateFilter<IRoom> = {
 			$set: {

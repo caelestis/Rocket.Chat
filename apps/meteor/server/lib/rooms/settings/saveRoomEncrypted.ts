@@ -22,7 +22,11 @@ export const saveRoomEncrypted = async function (rid: string, encrypted: boolean
 	}
 
 	const update = await Rooms.saveEncryptedById(rid, encrypted);
-	if (update && sendMessage) {
+	if (!update.modifiedCount) {
+		return update;
+	}
+
+	if (sendMessage) {
 		const type = encrypted ? 'room_e2e_enabled' : 'room_e2e_disabled';
 
 		await Message.saveSystemMessage(type, rid, user.username, user);

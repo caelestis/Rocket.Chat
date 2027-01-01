@@ -93,7 +93,18 @@ const { isABACManagedRoom } = proxyquire.noCallThru().load('../../lib/authorizat
 	'../../settings': { settings: { get: settingsGet } },
 });
 
+const { assertRoomEncryptionStaysEnabled } = proxyquire.noCallThru().load('../../lib/e2e/assertRoomEncryptionStaysEnabled', {
+	'../../settings': { settings: { get: settingsGet } },
+});
+
+const { saveRoomEncrypted } = proxyquire.noCallThru().load('../../lib/rooms/settings/saveRoomEncrypted', {
+	'../../e2e/assertRoomEncryptionStaysEnabled': { assertRoomEncryptionStaysEnabled },
+	'../../notifyListener': { notifyOnSubscriptionChangedByRoomId: sandbox.stub() },
+});
+
 const { saveRoomSettings } = proxyquire.noCallThru().load('./saveRoomSettings', {
+	'../../lib/e2e/assertRoomEncryptionStaysEnabled': { assertRoomEncryptionStaysEnabled },
+	'../../lib/rooms/settings/saveRoomEncrypted': { saveRoomEncrypted },
 	'../../lib/authorization/isABACManagedRoom': { isABACManagedRoom },
 	'../../lib/messaging/discussions/updateAndNotifyParentRoomWithParentMessage': {
 		updateAndNotifyParentRoomWithParentMessage: notifyParentRoom,
@@ -393,6 +404,27 @@ describe('saveRoomSettings', () => {
 
 			expect(roomWrites.saveEncryptedById.calledOnceWith(rid, true)).to.be.true;
 			expect(saveSystemMessage.calledOnceWith('room_e2e_enabled', rid, 'user', user)).to.be.true;
+		});
+
+		it('does not send another system message when another request enabled encryption first', async () => {
+			givenRoom({ t: 'p' });
+			grant('toggle-room-e2e-encryption', rid);
+			roomWrites.saveEncryptedById.resolves({ modifiedCount: 0 });
+
+			await saveRoomSettings(userId, rid, { encrypted: true });
+
+			expect(roomWrites.saveEncryptedById.calledOnceWith(rid, true)).to.be.true;
+			expect(saveSystemMessage.called).to.be.false;
+			expect(disableAutoTranslate.called).to.be.false;
+		});
+
+		it('honors the workspace encryption lock even with room permissions', async () => {
+			givenRoom({ t: 'p', encrypted: true });
+			grant('toggle-room-e2e-encryption', rid);
+			settingsGet.withArgs('E2E_Enable').returns(true);
+			settingsGet.withArgs('E2E_Prevent_Disabling_Encryption').returns(true);
+
+			await expectRefused({ encrypted: false }, 'error-encryption-cannot-be-disabled');
 		});
 
 		it('should not ask for the permission when the value did not change', async () => {

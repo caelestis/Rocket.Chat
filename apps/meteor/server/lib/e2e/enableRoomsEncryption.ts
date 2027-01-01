@@ -43,7 +43,11 @@ export const enableRoomsEncryption = async (rids: IRoom['_id'][], actor: IUser):
 			continue;
 		}
 
-		await saveRoomEncrypted(rid, true, actor);
+		const { modifiedCount } = await saveRoomEncrypted(rid, true, actor);
+		if (!modifiedCount) {
+			result.skipped.push({ rid, reason: 'already-encrypted' });
+			continue;
+		}
 		void notifyOnRoomChangedById(rid);
 		result.enabled.push(rid);
 	}
