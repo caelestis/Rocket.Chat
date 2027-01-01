@@ -1,6 +1,6 @@
 import { Box } from '@rocket.chat/fuselage';
 import { useAttachmentDimensions } from '@rocket.chat/ui-contexts';
-import { memo, useState, useMemo } from 'react';
+import { memo, useState } from 'react';
 
 import ImageBox from './image/ImageBox';
 import Load from './image/Load';
@@ -40,16 +40,9 @@ const getDimensions = (
 const AttachmentImage = ({ id, previewUrl, dataSrc, loadImage = true, setLoadImage, src, alt = '', ...size }: AttachmentImageProps) => {
 	const limits = useAttachmentDimensions();
 
-	const [error, setError] = useState(false);
+	const [failedSrc, setFailedSrc] = useState<string>();
 
 	const { width = limits.width, height = limits.height } = size;
-
-	const { setHasNoError } = useMemo(
-		() => ({
-			setHasNoError: (): void => setError(false),
-		}),
-		[],
-	);
 
 	const dimensions = getDimensions(width, height, limits);
 
@@ -59,8 +52,8 @@ const AttachmentImage = ({ id, previewUrl, dataSrc, loadImage = true, setLoadIma
 		return <Load width={dimensions.width || limits.width} height={dimensions.height || limits.height} load={setLoadImage} />;
 	}
 
-	if (error) {
-		return <Retry retry={setHasNoError} />;
+	if (failedSrc === src) {
+		return <Retry retry={() => setFailedSrc(undefined)} />;
 	}
 
 	return (
@@ -69,7 +62,7 @@ const AttachmentImage = ({ id, previewUrl, dataSrc, loadImage = true, setLoadIma
 				<ImageBox
 					is='picture'
 					position='absolute'
-					onError={() => setError(true)}
+					onError={() => setFailedSrc(src)}
 					style={{
 						...(previewUrl && { background, boxSizing: 'content-box' }),
 						top: 0,
