@@ -6,12 +6,12 @@ import { useTranslation } from 'react-i18next';
 import RichContent from '../../../../components/RichContent';
 
 export type EnableRoomsEncryptionModalProps = {
-	roomsCount: number;
+	roomNames: string[];
 	onConfirm: () => Promise<void>;
 	onCancel: () => void;
 };
 
-const EnableRoomsEncryptionModal = ({ roomsCount, onConfirm, onCancel }: EnableRoomsEncryptionModalProps) => {
+const EnableRoomsEncryptionModal = ({ roomNames, onConfirm, onCancel }: EnableRoomsEncryptionModalProps) => {
 	const { t } = useTranslation();
 	const [isEnabling, setEnabling] = useState(false);
 
@@ -27,7 +27,7 @@ const EnableRoomsEncryptionModal = ({ roomsCount, onConfirm, onCancel }: EnableR
 	return (
 		<GenericModal
 			variant='warning'
-			title={t('Enable_encryption_in_rooms_title', { count: roomsCount })}
+			title={t('Enable_encryption_in_rooms_title', { count: roomNames.length })}
 			confirmText={t('Enable_encryption')}
 			confirmLoading={isEnabling}
 			cancelDisabled={isEnabling}
@@ -35,6 +35,9 @@ const EnableRoomsEncryptionModal = ({ roomsCount, onConfirm, onCancel }: EnableR
 			onCancel={onCancel}
 		>
 			<RichContent>
+				<p>
+					<strong>{roomNames.join(', ')}</strong>
+				</p>
 				<ul>
 					<li>{t('Enable_encryption_warning_cannot_be_turned_off')}</li>
 					<li>{t('Enable_encryption_warning_integrations')}</li>

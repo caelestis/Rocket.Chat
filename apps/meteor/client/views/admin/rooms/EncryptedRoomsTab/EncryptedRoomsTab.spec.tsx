@@ -49,6 +49,9 @@ const translations = {
 	Encrypt_history: 'Encrypt history',
 	Encrypt_history_in_selected_rooms: 'Encrypt history ({{selected}})',
 	Encrypt_history_warning_cannot_be_undone: 'This cannot be undone.',
+	Encrypt_history_warning_files_disabled: 'File encryption is off.',
+	Encrypt_history_warning_files_pending: 'Files pending {{files}}',
+	History_encryption_state_files_disabled: 'Enable file encryption and try again.',
 	Encryption_blocker_no_member_with_key: 'No member has encryption keys yet',
 	Encryption_skipped_history_already_running: 'Skipped rooms whose history is already being encrypted: {{skippedCount}}',
 	Encryption_skipped_no_member_with_key: 'Skipped rooms where no member has encryption keys: {{skippedCount}}',
@@ -80,10 +83,12 @@ const pageOf = (rooms: EncryptedRoom[]) => ({ rooms, count: rooms.length, offset
 
 const setup = ({
 	pages = [everyState],
+	encryptFiles = true,
 	encryptRoomsHistory = ({ rids }) => ({ started: rids, skipped: [] }),
 }: {
 	/** What the server answers each time the list is read; the last page is repeated from then on */
 	pages?: EncryptedRoom[][];
+	encryptFiles?: boolean;
 	encryptRoomsHistory?: EncryptRoomsHistory;
 } = {}) => {
 	let reads = 0;
@@ -94,6 +99,8 @@ const setup = ({
 	render(<EncryptedRoomsTab />, {
 		wrapper: mockAppRoot()
 			.withTranslations('en', 'core', translations)
+			.withSetting('E2E_Enable_Encrypt_Files', encryptFiles)
+			.withEndpoint('POST', '/v1/e2e.countHistoryFiles', () => ({ files: 1 }))
 			.withEndpoint('GET', '/v1/e2e.encryptedRooms', listRooms)
 			.withEndpoint('POST', '/v1/e2e.encryptRoomsHistory', encryptHistory)
 			.withToastMessageDispatch(dispatchToastMessage)
@@ -189,6 +196,21 @@ describe('EncryptedRoomsTab', () => {
 		expect(screen.getByRole('button', { name: 'Encrypt history (2)' })).toBeEnabled();
 	});
 
+	it('warns when files must wait and keeps the failed room selectable', async () => {
+		setup({
+			encryptFiles: false,
+			pages: [[roomOf('pending', { history: runOf('failed', { error: 'error-e2e-history-files-disabled', skippedFiles: 1 }) })]],
+		});
+		expect(await screen.findByText('Enable file encryption and try again.')).toBeInTheDocument();
+		await userEvent.click(selectionCheckbox('pending'));
+		await userEvent.click(screen.getByRole('button', { name: 'Encrypt history (1)' }));
+		const dialog = within(await screen.findByRole('dialog'));
+		expect(dialog.getByText('pending')).toBeInTheDocument();
+		expect(dialog.getByText('File encryption is off.')).toBeInTheDocument();
+		expect(await dialog.findByText('Files pending 1')).toBeInTheDocument();
+		expect(dialog.queryByText('This cannot be undone.')).not.toBeInTheDocument();
+	});
+
 	it('has the server encrypt the history of the selected rooms once the administrator confirms', async () => {
 		const { encryptHistory, listRooms, dispatchToastMessage } = setup();
 
@@ -198,6 +220,7 @@ describe('EncryptedRoomsTab', () => {
 
 		const dialog = within(await screen.findByRole('dialog'));
 		expect(dialog.getByText('This cannot be undone.')).toBeInTheDocument();
+		expect(dialog.getByText('untouched, interrupted')).toBeInTheDocument();
 		// These rooms are encrypted already, so nothing is said about turning encryption on
 		expect(dialog.queryByText('Nobody will be able to turn encryption off again.')).not.toBeInTheDocument();
 		expect(encryptHistory).not.toHaveBeenCalled();

@@ -1,17 +1,12 @@
 import { CheckBox } from '@rocket.chat/fuselage';
 import type { TableColumnWidth } from '@rocket.chat/fuselage';
-import {
-	GenericTable,
-	GenericTableBody,
-	GenericTableHeader,
-	GenericTableHeaderCell,
-	GenericTableLoadingTable,
-} from '@rocket.chat/ui-client';
+import { GenericTableBody, GenericTableHeader, GenericTableHeaderCell, GenericTableLoadingTable } from '@rocket.chat/ui-client';
 import { useTranslation } from 'react-i18next';
 
 import UnencryptedRoomRow from './UnencryptedRoomRow';
 import { canBeEncrypted } from './unencryptedRoom';
 import type { UnencryptedRoom, UnencryptedRoomsSortField } from './unencryptedRoom';
+import RoomsTable from '../encryption/layout/RoomsTable';
 
 const COLUMNS: TableColumnWidth[] = ['x48', 'auto', 'x130', 'x200', 'x200', 'x140', 'x48'];
 
@@ -46,7 +41,7 @@ const UnencryptedRoomsTable = ({
 	const allSelected = selectableCount > 0 && selectedIds.size === selectableCount;
 
 	return (
-		<GenericTable columns={COLUMNS} aria-label={t('Rooms_without_encryption')}>
+		<RoomsTable columns={COLUMNS} aria-label={t('Rooms_without_encryption')}>
 			<GenericTableHeader>
 				<GenericTableHeaderCell key='selection'>
 					<CheckBox
@@ -92,7 +87,7 @@ const UnencryptedRoomsTable = ({
 					<GenericTableLoadingTable headerCells={COLUMNS.length} />
 				)}
 			</GenericTableBody>
-		</GenericTable>
+		</RoomsTable>
 	);
 };
 

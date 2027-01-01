@@ -18,5 +18,7 @@ const didLastRunStopShort = ({ history }: Pick<EncryptedRoom, 'history'>): boole
 	history?.status === 'failed' || history?.status === 'interrupted';
 
 /** Whether an administrator can start encrypting the history of the room now, and the run would have something to do. */
-export const canEncryptHistory = (room: Pick<EncryptedRoom, 'blocker' | 'history' | 'hasPlaintextHistory'>): boolean =>
-	!room.blocker && !isHistoryBeingEncrypted(room) && (room.hasPlaintextHistory || didLastRunStopShort(room));
+export const canEncryptHistory = (
+	room: Pick<EncryptedRoom, 'blocker' | 'history' | 'hasPlaintextHistory' | 'needsPreviewRefresh'>,
+): boolean =>
+	!room.blocker && !isHistoryBeingEncrypted(room) && (room.hasPlaintextHistory || !!room.needsPreviewRefresh || didLastRunStopShort(room));

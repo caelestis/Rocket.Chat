@@ -46,8 +46,8 @@ const EncryptedRoomsTab = () => {
 		count: itemsPerPage,
 	});
 
-	const selection = usePageSelection([queryKey, current, itemsPerPage]);
-	const { encryptHistory } = useRoomsEncryptionActions({ onSettled: selection.clear });
+	const selection = usePageSelection({ queryKey, current, itemsPerPage, setCurrent, total: isSuccess ? data.total : undefined });
+	const { encryptHistory } = useRoomsEncryptionActions({ rooms: data?.rooms, onSettled: selection.clear });
 
 	const selectableIds = useMemo(() => data?.rooms.filter(canEncryptHistory).map(({ _id }) => _id) ?? [], [data]);
 	const selectedIds = useMemo(

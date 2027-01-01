@@ -31,7 +31,7 @@ const EncryptedRoomRow = ({ room, selected, onToggleSelection, onEncryptHistory 
 				)}
 			</GenericTableCell>
 			<GenericTableCell>
-				<HistoryEncryptionState run={history} />
+				<HistoryEncryptionState run={history} needsPreviewRefresh={room.needsPreviewRefresh} />
 			</GenericTableCell>
 			<GenericTableCell align='end'>
 				{actionable && (

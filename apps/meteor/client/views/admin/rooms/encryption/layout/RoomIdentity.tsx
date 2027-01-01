@@ -20,7 +20,7 @@ const RoomIdentity = ({ avatar, icon, note, children }: RoomIdentityProps) => (
 		<Box display='flex' flexDirection='column' flexGrow={1} flexShrink={1} flexBasis='0%' overflow='hidden'>
 			<Box display='flex' alignItems='center' gap={4} color='hint' withTruncatedText>
 				{icon}
-				<Box fontScale='p2m' color='default' withTruncatedText>
+				<Box fontScale='p2m' color='default' title={typeof children === 'string' ? children : undefined} withTruncatedText>
 					{children}
 				</Box>
 			</Box>

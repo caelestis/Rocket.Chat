@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 
 import EnableRoomsEncryptionModal from './EnableRoomsEncryptionModal';
 import EncryptRoomsHistoryModal from './EncryptRoomsHistoryModal';
+import { getRoomDisplayName } from './listedRoom';
+import type { ListedRoom } from './listedRoom';
 import { roomsQueryKeys } from '../../../../lib/queryKeys';
 
 type SkipReason =
@@ -34,6 +36,7 @@ const countByReason = (skipped: { reason: SkipReason }[]): Map<SkipReason, numbe
 };
 
 type UseRoomsEncryptionActionsOptions = {
+	rooms: ListedRoom[] | undefined;
 	/** Called once the server answered, whether it succeeded or not */
 	onSettled: () => void;
 };
@@ -47,13 +50,18 @@ type EncryptHistoryOptions = {
  * What an administrator can do to the rooms of the room encryption lists. Each action asks for
  * confirmation, reports what the server did and what it skipped, and reloads the lists.
  */
-export const useRoomsEncryptionActions = ({ onSettled }: UseRoomsEncryptionActionsOptions) => {
+export const useRoomsEncryptionActions = ({ rooms, onSettled }: UseRoomsEncryptionActionsOptions) => {
 	const { t } = useTranslation();
 	const setModal = useSetModal();
 	const dispatchToastMessage = useToastMessageDispatch();
 	const queryClient = useQueryClient();
 	const enableRoomsEncryption = useEndpoint('POST', '/v1/e2e.enableRoomsEncryption');
 	const encryptRoomsHistory = useEndpoint('POST', '/v1/e2e.encryptRoomsHistory');
+
+	const namesOf = (rids: string[]) => {
+		const names = new Map(rooms?.map((room) => [room._id, getRoomDisplayName(room)]));
+		return rids.map((rid) => names.get(rid) || rid);
+	};
 
 	const closeModal = useStableCallback(() => setModal(null));
 
@@ -91,7 +99,7 @@ export const useRoomsEncryptionActions = ({ onSettled }: UseRoomsEncryptionActio
 				reportSkipped(skipped);
 			});
 
-		setModal(<EnableRoomsEncryptionModal roomsCount={rids.length} onConfirm={handleConfirm} onCancel={closeModal} />);
+		setModal(<EnableRoomsEncryptionModal roomNames={namesOf(rids)} onConfirm={handleConfirm} onCancel={closeModal} />);
 	});
 
 	const encryptHistory = useStableCallback((rids: string[], { enablesEncryption = false }: EncryptHistoryOptions = {}) => {
@@ -108,7 +116,8 @@ export const useRoomsEncryptionActions = ({ onSettled }: UseRoomsEncryptionActio
 
 		setModal(
 			<EncryptRoomsHistoryModal
-				roomsCount={rids.length}
+				rids={rids}
+				roomNames={namesOf(rids)}
 				enablesEncryption={enablesEncryption}
 				onConfirm={handleConfirm}
 				onCancel={closeModal}

@@ -61,7 +61,7 @@ const UnencryptedRoomsFilters = ({
 					setSelectedOptions={(options) => onTypesChange(options.map(({ id }) => id).filter(isFilterableRoomType))}
 				/>
 			</FilterBarFilters>
-			<ButtonGroup>
+			<ButtonGroup wrap>
 				<Button variant='primary' disabled={selectedCount === 0} onClick={onEnableEncryption}>
 					{t('Enable_encryption_in_selected_rooms', { selected: selectedCount })}
 				</Button>

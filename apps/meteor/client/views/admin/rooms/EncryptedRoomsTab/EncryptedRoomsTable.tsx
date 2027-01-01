@@ -1,17 +1,12 @@
 import { CheckBox } from '@rocket.chat/fuselage';
 import type { TableColumnWidth } from '@rocket.chat/fuselage';
-import {
-	GenericTable,
-	GenericTableBody,
-	GenericTableHeader,
-	GenericTableHeaderCell,
-	GenericTableLoadingTable,
-} from '@rocket.chat/ui-client';
+import { GenericTableBody, GenericTableHeader, GenericTableHeaderCell, GenericTableLoadingTable } from '@rocket.chat/ui-client';
 import { useTranslation } from 'react-i18next';
 
 import EncryptedRoomRow from './EncryptedRoomRow';
 import { canEncryptHistory } from './encryptedRoom';
 import type { EncryptedRoom, EncryptedRoomsSortField } from './encryptedRoom';
+import RoomsTable from '../encryption/layout/RoomsTable';
 
 const COLUMNS: TableColumnWidth[] = ['x48', 'auto', 'x130', 'x200', 'x110', 'x260', 'x48'];
 
@@ -44,7 +39,7 @@ const EncryptedRoomsTable = ({
 	const allSelected = selectableCount > 0 && selectedIds.size === selectableCount;
 
 	return (
-		<GenericTable columns={COLUMNS} aria-label={t('Rooms_history_encryption')}>
+		<RoomsTable columns={COLUMNS} aria-label={t('Rooms_history_encryption')}>
 			<GenericTableHeader>
 				<GenericTableHeaderCell key='selection'>
 					<CheckBox
@@ -81,7 +76,7 @@ const EncryptedRoomsTable = ({
 					<GenericTableLoadingTable headerCells={COLUMNS.length} />
 				)}
 			</GenericTableBody>
-		</GenericTable>
+		</RoomsTable>
 	);
 };
 
