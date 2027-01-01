@@ -29,11 +29,37 @@ export type DefaultAttachmentProps = MessageAttachmentDefault & {
 	collapseKey?: string;
 };
 
+/** An encrypted forward keeps the original message permalink on the author. */
+const isForwardedAuthorCard = (attachment: MessageAttachmentDefault): boolean => {
+	const { author_name, author_icon, author_link, mrkdwn_in } = attachment;
+	if (!author_name || !author_icon || !author_link || !Array.isArray(mrkdwn_in) || !mrkdwn_in.includes('text')) {
+		return false;
+	}
+
+	if (
+		attachment.title ||
+		attachment.pretext ||
+		attachment.image_url ||
+		attachment.thumb_url ||
+		attachment.fields ||
+		isActionAttachment(attachment)
+	) {
+		return false;
+	}
+
+	try {
+		return Boolean(new URL(author_link).searchParams.get('msg'));
+	} catch {
+		return false;
+	}
+};
+
 const DefaultAttachment = ({ collapseKey, ...attachment }: DefaultAttachmentProps) => {
 	const [collapsed, toggleCollapse] = useCollapse(!!attachment.collapsed, collapseKey);
 
 	return (
 		<AttachmentBlock
+			forwarded={isForwardedAuthorCard(attachment)}
 			color={attachment.color}
 			pre={
 				attachment.pretext && (

@@ -166,6 +166,16 @@ test.describe('E2EE Encrypted Channels', () => {
 		await expect(poHomeChannel.content.lastUserMessage).toContainText(message);
 		await expect(poHomeChannel.content.lastUserMessage).toContainText(Users.userE2EE.data.username);
 		await expect(poHomeChannel.content.lastUserMessage.locator('.rcx-icon--name-key')).toBeVisible();
+
+		const card = poHomeChannel.content.lastUserMessage.getByRole('blockquote').filter({ hasText: message });
+		await expect(card).toBeVisible();
+		const { width, columnWidth, scrollWidth } = await card.evaluate((element) => ({
+			width: element.clientWidth,
+			columnWidth: element.parentElement?.clientWidth,
+			scrollWidth: element.scrollWidth,
+		}));
+		expect(width).toBe(columnWidth);
+		expect(scrollWidth).toBeLessThanOrEqual(width);
 	});
 
 	test('expect create a private channel, encrypt it and send an encrypted message', async ({ page }) => {

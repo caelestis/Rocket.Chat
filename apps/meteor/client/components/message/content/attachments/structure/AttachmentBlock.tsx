@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 
 import Attachment from './Attachment';
 
-export type AttachmentBlockProps = { pre?: ReactNode; color?: string | undefined; children?: ReactNode };
+export type AttachmentBlockProps = { pre?: ReactNode; color?: string | undefined; forwarded?: boolean; children?: ReactNode };
 
-const AttachmentBlock = ({ pre, color = 'annotation', children }: AttachmentBlockProps) => (
-	<Attachment>
+const AttachmentBlock = ({ pre, color = 'annotation', forwarded, children }: AttachmentBlockProps) => (
+	<Attachment {...(forwarded && { role: 'blockquote', maxWidth: 'full' })}>
 		{pre}
 		<Box
 			display='flex'

@@ -35,7 +35,9 @@ The attachment is deliberately not a quote. The server rebuilds quote attachment
 from permalinks found in the message text on every save and discards any quote it
 was given, and a permalink to the original would only resolve to its ciphertext.
 A plain attachment survives the save untouched and renders with the author and
-text on every client.
+text on every client. The web client recognises the author card by its message
+permalink and uses the full width of the message column, including for existing
+forwards. Files and media previews keep their configured size.
 
 Only the modal's send step changes for encrypted messages. Messages from
 unencrypted rooms keep upstream behaviour: a permalink is posted and the server
